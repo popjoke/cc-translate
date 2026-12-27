@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Seamless Chinese ⇄ English translation plugin for Claude Code</strong><br />
-  <strong>面向 Claude Code 的中英无感翻译插件（兼容 OpenAI 与 Anthropic / A社双协议）</strong>
+  <strong>面向 Claude Code 的中英无感翻译插件（兼容 OpenAI 与 Anthropic 双协议）</strong>
 </p>
 
 <p align="center">
@@ -20,9 +20,9 @@
 ### 核心特性
 
 - **纯中文无感模式（默认 `only`）**：你输入中文、看到的也是中文；Claude 在底层收到英文并全程在英文上下文中推理。每条消息下方附带轻量的 `[查看发送的英文]` / `[查看英文原文]` 按钮，随时一键核对原文，也可随时切换中英双语对照模式（`bilingual`）。
-- **双协议原生兼容（OpenAI + Anthropic / A社）**：
-  - **OpenAI Chat Completions 格式**（`/chat/completions`）：默认开箱支持 DeepSeek，内置智谱 GLM、通义千问 Qwen、OpenAI、OpenRouter、本地 Ollama 及任意 OpenAI 兼容中转站。
-  - **Anthropic Messages 格式（A社格式）**（`/v1/messages`）：原生支持官方 `api.anthropic.com`（`x-api-key` + `anthropic-version`）、`api.deepseek.com/anthropic` 以及各类 A社格式中转站（401 时自动切换 `Bearer` 认证重试）。
+- **双协议原生兼容（OpenAI & Anthropic）**：
+  - **OpenAI Chat Completions 格式**（`/chat/completions`）：默认开箱支持 DeepSeek，内置智谱 GLM、通义千问 Qwen、OpenAI、OpenRouter、本地 Ollama 及任意 OpenAI 兼容接口。
+  - **Anthropic Messages 格式**（`/v1/messages`）：原生支持官方 `api.anthropic.com`（`x-api-key` + `anthropic-version`）、`api.deepseek.com/anthropic` 以及各类 Anthropic 兼容接口（HTTP 401 时自动切换 `Bearer` 认证重试）。
 - **思考等级控制（`thinkingEffort`）**：支持 `disabled` / `default` / `low` / `medium` / `high` / `max`，自动适配 DeepSeek `thinking` + `reasoning_effort` 与 Anthropic `thinking.budget_tokens`。
 - **识图上下文辅助翻译（`visionContext`）**：粘贴截图并配中文提问时，自动将图片作为视觉上下文一并传给具备识图能力的翻译模型（如 DeepSeek Flash），让译文精准对应图中的界面文字与报错信息；原图完整保留发给 Claude。若当前翻译模型不支持识图，遇到 400 自动回退纯文本翻译，绝不中断对话。
 - **长对话与长文本深度优化**：
@@ -58,7 +58,7 @@ claude plugin install cc-translate --marketplace ./cc-translate
 
 任选以下方式之一（默认预设为 DeepSeek，也支持任意 OpenAI / Anthropic 格式接口）：
 
-1. **终端内可视化面板（推荐）**：在 Claude Code 中输入 `/translate settings`，一键切换预设（DeepSeek / DeepSeek A社格式 / Anthropic / 智谱 / 通义 / OpenAI / Ollama），设置 Base URL、模型 ID、思考等级与 API Key，并点击 **测试连接**。
+1. **终端内可视化面板（推荐）**：在 Claude Code 中输入 `/translate settings`，一键切换预设（DeepSeek / DeepSeek Anthropic / Anthropic / 智谱 / 通义 / OpenAI / Ollama），设置 Base URL、模型 ID、思考等级与 API Key，并点击 **测试连接**。
 2. **命令行交互配置**：
    ```bash
    claude plugin configure cc-translate@cc-translate
@@ -74,7 +74,7 @@ claude plugin install cc-translate --marketplace ./cc-translate
 | `/translate only` | 纯中文无感模式（默认，每条消息可点开查看英文原文） |
 | `/translate bilingual` | 中英双语对照模式 |
 | `/translate translation-first` / `original-first` | 切换双语显示顺序 |
-| `/translate format auto\|openai\|anthropic` | 切换翻译接口协议（自动识别 / OpenAI / A社） |
+| `/translate format auto\|openai\|anthropic` | 切换翻译接口协议（自动识别 / OpenAI / Anthropic） |
 | `/translate effort disabled\|default\|low\|medium\|high\|max` | 切换翻译模型思考等级 |
 | `/translate vision on\|off` | 开启 / 关闭识图上下文辅助翻译 |
 | `/translate provider <预设名\|default>` | 临时切换主翻译通道预设 |

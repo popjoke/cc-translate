@@ -212,7 +212,7 @@ test('2. DeepSeek Flash max 思考等级: 发送 thinking=enabled + reasoning_ef
   expect(seen[0]?.body.temperature).toBeUndefined()
 })
 
-test('3. Anthropic (A社) 原生格式 + max 思考等级: 发送 x-api-key + thinking.budget_tokens', {
+test('3. Anthropic 原生格式 + max 思考等级: 发送 x-api-key + thinking.budget_tokens', {
   options: {
     baseUrl: 'https://api.anthropic.com',
     model: 'claude-haiku-4-5',
@@ -235,7 +235,7 @@ test('3. Anthropic (A社) 原生格式 + max 思考等级: 发送 x-api-key + th
   expect(seen[0]?.body.temperature).toBeUndefined()
 })
 
-test('4. DeepSeek A社兼容入口自动识别为 Anthropic 协议', {
+test('4. DeepSeek Anthropic 兼容入口自动识别为 Anthropic 协议', {
   options: {
     baseUrl: 'https://api.deepseek.com/anthropic',
     apiKey: 'sk-ds-ant',

@@ -2,7 +2,7 @@
   "name": "cc-translate",
   "displayName": "CC Translate (中英无感翻译)",
   "version": "1.0.0",
-  "description": "Seamless Chinese-English translation plugin for Claude Code: write in Chinese, send English to Claude for peak intelligence, and read replies in Chinese. Supports OpenAI & Anthropic (A社) API formats, thinking effort (incl. DeepSeek Flash max), and vision-aware prompt translation.",
+  "description": "Seamless Chinese-English translation plugin for Claude Code: write in Chinese, send English to Claude for peak intelligence, and read replies in Chinese. Supports OpenAI & Anthropic API formats, thinking effort (incl. DeepSeek Flash max), and vision-aware prompt translation.",
   "author": {
     "name": "popjoke"
   },
@@ -51,7 +51,7 @@
     "apiFormat": {
       "type": "string",
       "title": "翻译接口协议格式",
-      "description": "auto（按 URL/模型自动判断）、openai（OpenAI Chat Completions 格式）或 anthropic（Anthropic / A社 Messages 格式）。",
+      "description": "auto（按 URL/模型自动判断）、openai（OpenAI Chat Completions 格式）或 anthropic（Anthropic Messages 格式）。",
       "options": ["auto", "openai", "anthropic"],
       "default": "auto"
     },
@@ -120,7 +120,7 @@
     },
     "anthropicApiKey": {
       "type": "string",
-      "title": "Anthropic (A社) API Key",
+      "title": "Anthropic API Key",
       "description": "留空则读取 CC_TRANSLATE_ANTHROPIC_API_KEY 或 ANTHROPIC_API_KEY 环境变量。",
       "sensitive": true,
       "required": false

@@ -41,7 +41,7 @@ export const PRESETS: Record<string, PresetConfig> = {
     body: {},
   },
   'deepseek-anthropic': {
-    label: 'DeepSeek (Anthropic A社格式)',
+    label: 'DeepSeek (Anthropic 格式)',
     format: 'anthropic',
     baseUrl: 'https://api.deepseek.com/anthropic',
     model: 'deepseek-flash',
@@ -50,7 +50,7 @@ export const PRESETS: Record<string, PresetConfig> = {
     body: {},
   },
   anthropic: {
-    label: 'Anthropic (A社官方/兼容格式)',
+    label: 'Anthropic (Messages 格式)',
     format: 'anthropic',
     baseUrl: 'https://api.anthropic.com',
     model: 'claude-haiku-4-5',

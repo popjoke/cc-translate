@@ -1,6 +1,6 @@
 {
   "name": "cc-translate",
-  "description": "Seamless Chinese-English translation plugin for Claude Code with OpenAI & Anthropic (A社) API support.",
+  "description": "Seamless Chinese-English translation plugin for Claude Code with OpenAI & Anthropic API support.",
   "owner": {
     "name": "popjoke"
   },

@@ -59,7 +59,7 @@ const MODE_LABEL: Record<DisplayMode, string> = {
 const FORMAT_LABEL: Record<ApiFormat, string> = {
   auto: '自动识别 (auto)',
   openai: 'OpenAI 格式',
-  anthropic: 'Anthropic (A社) 格式',
+  anthropic: 'Anthropic 格式',
 }
 
 const EFFORT_LABEL: Record<ThinkingEffort, string> = {
@@ -88,7 +88,7 @@ const USAGE = [
   '  bilingual                      中英双语对照模式',
   '  translation-first              双语模式：中文在前',
   '  original-first                 双语模式：英文在前',
-  '  format auto|openai|anthropic   切换翻译接口协议格式（兼容 OpenAI 与 A社）',
+  '  format auto|openai|anthropic   切换翻译接口协议格式（兼容 OpenAI 与 Anthropic）',
   '  effort disabled|default|low|medium|high|max   切换思考等级（如 DeepSeek Flash max）',
   '  vision on|off                  开启 / 关闭识图上下文辅助翻译',
   '  provider <预设名|default>      切换主翻译通道（deepseek / deepseek-anthropic / anthropic / zhipu / qwen / openai / openrouter / ollama）',
@@ -1689,8 +1689,8 @@ export const register: Register = (on, configuredOptions) => {
               gap: 1,
               children: [
                 Button({ key: 'cc-p-ds', label: 'DeepSeek (OpenAI)', onPress: () => applyPreset($, ctx, 'deepseek') }),
-                Button({ key: 'cc-p-dsa', label: 'DeepSeek (A社格式)', onPress: () => applyPreset($, ctx, 'deepseek-anthropic') }),
-                Button({ key: 'cc-p-ant', label: 'Anthropic (A社)', onPress: () => applyPreset($, ctx, 'anthropic') }),
+                Button({ key: 'cc-p-dsa', label: 'DeepSeek (Anthropic)', onPress: () => applyPreset($, ctx, 'deepseek-anthropic') }),
+                Button({ key: 'cc-p-ant', label: 'Anthropic', onPress: () => applyPreset($, ctx, 'anthropic') }),
                 Button({ key: 'cc-p-zp', label: '智谱 GLM', onPress: () => applyPreset($, ctx, 'zhipu') }),
                 Button({ key: 'cc-p-qw', label: '通义 Qwen', onPress: () => applyPreset($, ctx, 'qwen') }),
                 Button({ key: 'cc-p-oa', label: 'OpenAI', onPress: () => applyPreset($, ctx, 'openai') }),
@@ -1702,7 +1702,7 @@ export const register: Register = (on, configuredOptions) => {
         Box({
           flexDirection: 'column',
           children: [
-            Text({ bold: true, children: '2 · 接口协议、思考等级与地址（兼容 OpenAI 与 Anthropic/A社）' }),
+            Text({ bold: true, children: '2 · 接口协议、思考等级与地址（兼容 OpenAI 与 Anthropic）' }),
             Select({
               key: 'cc-set-format',
               label: '接口协议格式',
