@@ -1,0 +1,157 @@
+{
+  "name": "cc-translate",
+  "displayName": "CC Translate (中英无感翻译)",
+  "version": "1.0.0",
+  "description": "Seamless Chinese-English translation plugin for Claude Code: write in Chinese, send English to Claude for peak intelligence, and read replies in Chinese. Supports OpenAI & Anthropic (A社) API formats, thinking effort (incl. DeepSeek Flash max), and vision-aware prompt translation.",
+  "author": {
+    "name": "popjoke"
+  },
+  "homepage": "https://github.com/popjoke/cc-translate",
+  "repository": "https://github.com/popjoke/cc-translate",
+  "license": "MIT",
+  "keywords": [
+    "translation",
+    "chinese",
+    "english",
+    "bilingual",
+    "deepseek",
+    "openai",
+    "anthropic",
+    "vision",
+    "mod"
+  ],
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "enabled": {
+      "type": "boolean",
+      "title": "启用翻译",
+      "description": "开启后，中文提示词会自动翻译为英文发送给 Claude，回复自动翻译回中文展示。",
+      "default": true
+    },
+    "mode": {
+      "type": "string",
+      "title": "显示模式",
+      "description": "only = 纯中文无感模式（推荐，与平时使用一致，可随时点击查看原文）；bilingual = 中英双语对照模式。",
+      "options": ["only", "bilingual"],
+      "default": "only"
+    },
+    "order": {
+      "type": "string",
+      "title": "双语顺序",
+      "description": "仅在 bilingual 模式下生效：translation-first（中文在前）或 original-first（英文在前）。",
+      "options": ["translation-first", "original-first"],
+      "default": "translation-first"
+    },
+    "language": {
+      "type": "string",
+      "title": "目标语言",
+      "description": "你的母语名称（英文），默认 Simplified Chinese。",
+      "default": "Simplified Chinese"
+    },
+    "apiFormat": {
+      "type": "string",
+      "title": "翻译接口协议格式",
+      "description": "auto（按 URL/模型自动判断）、openai（OpenAI Chat Completions 格式）或 anthropic（Anthropic / A社 Messages 格式）。",
+      "options": ["auto", "openai", "anthropic"],
+      "default": "auto"
+    },
+    "baseUrl": {
+      "type": "string",
+      "title": "翻译 API Base URL",
+      "description": "支持 OpenAI 格式（如 https://api.deepseek.com 或中转站 /v1）或 Anthropic 格式（如 https://api.anthropic.com）。",
+      "default": "https://api.deepseek.com"
+    },
+    "model": {
+      "type": "string",
+      "title": "翻译模型 ID",
+      "description": "留空时自动匹配预设模型（DeepSeek 默认 deepseek-flash，Anthropic 默认 claude-haiku-4-5）。",
+      "default": ""
+    },
+    "thinkingEffort": {
+      "type": "string",
+      "title": "思考等级 (Thinking Effort)",
+      "description": "控制翻译模型的思考深度：disabled（关闭思考，最快最省）、default（跟随服务端默认）、low / medium / high / max（例如 DeepSeek Flash max 思考等级）。",
+      "options": ["disabled", "default", "low", "medium", "high", "max"],
+      "default": "disabled"
+    },
+    "visionContext": {
+      "type": "boolean",
+      "title": "识图上下文辅助翻译",
+      "description": "当提示词附带截图/图片时，将图片作为视觉上下文一并传给具备识图能力的翻译模型（如 DeepSeek Flash），使中文提示词翻成英文时更准确；若模型不支持识图会自动回退纯文本翻译。",
+      "default": true
+    },
+    "apiKey": {
+      "type": "string",
+      "title": "主翻译 API Key",
+      "description": "主翻译接口密钥。留空时自动读取环境变量 CC_TRANSLATE_API_KEY 或对应预设环境变量（如 DEEPSEEK_API_KEY）。",
+      "sensitive": true,
+      "required": false
+    },
+    "extraBody": {
+      "type": "string",
+      "title": "额外请求参数 (JSON)",
+      "description": "可选 JSON 对象，合并进翻译请求体。",
+      "default": ""
+    },
+    "fallback": {
+      "type": "string",
+      "title": "备用翻译通道",
+      "description": "主接口失败时按顺序尝试的备用预设，逗号分隔：deepseek, deepseek-anthropic, anthropic, zhipu, qwen, openai, openrouter, ollama。",
+      "default": ""
+    },
+    "models": {
+      "type": "string",
+      "title": "各预设模型覆盖",
+      "description": "为指定预设设置模型，例如 anthropic=claude-haiku-4-5, qwen=qwen-flash, ollama=qwen3:8b。",
+      "default": ""
+    },
+    "showBar": {
+      "type": "boolean",
+      "title": "显示输入框上方快捷状态栏",
+      "description": "在输入框上方显示一行紧凑控制条，可一键开关翻译、切换模式、打开设置。",
+      "default": true
+    },
+    "deepseekApiKey": {
+      "type": "string",
+      "title": "DeepSeek API Key",
+      "description": "留空则读取 DEEPSEEK_API_KEY 环境变量。",
+      "sensitive": true,
+      "required": false
+    },
+    "anthropicApiKey": {
+      "type": "string",
+      "title": "Anthropic (A社) API Key",
+      "description": "留空则读取 CC_TRANSLATE_ANTHROPIC_API_KEY 或 ANTHROPIC_API_KEY 环境变量。",
+      "sensitive": true,
+      "required": false
+    },
+    "zhipuApiKey": {
+      "type": "string",
+      "title": "智谱 GLM API Key",
+      "description": "留空则读取 ZHIPU_API_KEY 环境变量。",
+      "sensitive": true,
+      "required": false
+    },
+    "qwenApiKey": {
+      "type": "string",
+      "title": "通义千问 Qwen API Key",
+      "description": "留空则读取 DASHSCOPE_API_KEY 环境变量。",
+      "sensitive": true,
+      "required": false
+    },
+    "openaiApiKey": {
+      "type": "string",
+      "title": "OpenAI API Key",
+      "description": "留空则读取 OPENAI_API_KEY 环境变量。",
+      "sensitive": true,
+      "required": false
+    },
+    "openrouterApiKey": {
+      "type": "string",
+      "title": "OpenRouter API Key",
+      "description": "留空则读取 OPENROUTER_API_KEY 环境变量。",
+      "sensitive": true,
+      "required": false
+    }
+  }
+}

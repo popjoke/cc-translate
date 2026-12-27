@@ -1,0 +1,14 @@
+{
+  "name": "cc-translate",
+  "description": "Seamless Chinese-English translation plugin for Claude Code with OpenAI & Anthropic (A社) API support.",
+  "owner": {
+    "name": "popjoke"
+  },
+  "plugins": [
+    {
+      "name": "cc-translate",
+      "source": "./",
+      "description": "Write in Chinese, send English to Claude, read replies in Chinese. Supports OpenAI & Anthropic API formats (DeepSeek default)."
+    }
+  ]
+}
