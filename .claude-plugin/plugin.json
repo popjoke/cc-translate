@@ -2,7 +2,7 @@
   "name": "cc-translate",
   "displayName": "CC Translate (中英无感翻译)",
   "version": "1.0.0",
-  "description": "Seamless Chinese-English translation plugin for Claude Code: write in Chinese, send English to Claude for peak intelligence, and read replies in Chinese. Supports OpenAI & Anthropic API formats, thinking effort (incl. DeepSeek Flash max), and vision-aware prompt translation.",
+  "description": "面向 Claude Code 的中英无感翻译插件：中文提问自动转英文发给 Claude，英文回复与步骤自动转中文展示。兼容 OpenAI 与 Anthropic 双协议，支持思考等级控制、识图上下文辅助与长对话并发优化。",
   "author": {
     "name": "popjoke"
   },

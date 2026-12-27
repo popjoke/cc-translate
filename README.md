@@ -1,8 +1,8 @@
 # CC Translate
 
 <p align="center">
-  <strong>Seamless Chinese ⇄ English translation plugin for Claude Code</strong><br />
-  <strong>面向 Claude Code 的中英无感翻译插件（兼容 OpenAI 与 Anthropic 双协议）</strong>
+  <strong>面向 Claude Code 的中英无感翻译插件（兼容 OpenAI 与 Anthropic 双协议）</strong><br />
+  <sub>Seamless Chinese ⇄ English translation plugin for Claude Code</sub>
 </p>
 
 <p align="center">
