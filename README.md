@@ -35,7 +35,9 @@
 
 ### 快速安装
 
-**命令行一键安装（推荐）：**
+安装命令会按需添加插件市场，无需先删除市场。如果你使用 Claude Code 2.1.287 至 2.1.291，请用下方的会话内命令安装。
+
+**命令行安装（推荐，需 Claude Code 2.1.292 及以上版本）**
 
 ```bash
 claude plugin install cc-translate --marketplace popjoke/cc-translate
@@ -54,16 +56,19 @@ git clone https://github.com/popjoke/cc-translate.git
 claude plugin install cc-translate --marketplace ./cc-translate
 ```
 
+从源码安装时，Claude Code 会直接从 `cc-translate` 目录加载插件，请保留该目录。
+
+安装后，新开 Claude Code 会话或运行 `/reload-plugins`，再用 `/translate status` 确认插件已加载。
+
 ### 配置翻译接口
 
 任选以下方式之一（默认预设为 DeepSeek，也支持任意 OpenAI / Anthropic 格式接口）：
 
 1. **终端内可视化面板（推荐）**：在 Claude Code 中输入 `/translate settings`，一键切换预设（DeepSeek / DeepSeek Anthropic / Anthropic / 智谱 / 通义 / OpenAI / Ollama），设置 Base URL、模型 ID、思考等级与 API Key，并点击 **测试连接**。
-2. **命令行交互配置**：
-   ```bash
-   claude plugin configure cc-translate@cc-translate
-   ```
+2. 在 Claude Code 会话中运行 `/plugin configure cc-translate@cc-translate`，按提示填写**插件配置**。
 3. **环境变量**：设置 `CC_TRANSLATE_API_KEY`，或对应预设变量：`DEEPSEEK_API_KEY`、`ANTHROPIC_API_KEY`（或 `CC_TRANSLATE_ANTHROPIC_API_KEY`）、`ZHIPU_API_KEY`、`DASHSCOPE_API_KEY`、`OPENAI_API_KEY`、`OPENROUTER_API_KEY`。
+
+在终端运行 `claude plugin configure cc-translate@cc-translate` 只会列出配置项及其设置状态。用脚本保存配置时，请加上 `--values-stdin`，通过标准输入传入 JSON 对象。每个值必须是单行字符串，例如 `{"mode":"bilingual"}`。如果 Windows 启动脚本未转发标准输入，可改用第 2 种方式。
 
 ### 常用斜杠命令
 
@@ -106,7 +111,9 @@ Use **Claude Code** naturally in Chinese (or your preferred language) while keep
 
 ### Quick Install
 
-**Via CLI (recommended):**
+The install command adds the marketplace if needed. There's no need to remove it first. For Claude Code 2.1.287 through 2.1.291, use the in-session command below.
+
+**Via CLI (recommended, requires Claude Code 2.1.292 or later)**
 
 ```bash
 claude plugin install cc-translate --marketplace popjoke/cc-translate
@@ -125,16 +132,19 @@ git clone https://github.com/popjoke/cc-translate.git
 claude plugin install cc-translate --marketplace ./cc-translate
 ```
 
+If you install from source, keep the `cc-translate` directory. Claude Code loads the plugin directly from it.
+
+After installation, start a new Claude Code session or run `/reload-plugins`, then run `/translate status` to confirm the plugin loaded.
+
 ### Configuration
 
 Choose any of the following (DeepSeek is the default preset; any OpenAI or Anthropic-compatible API works):
 
 1. **Interactive In-Terminal Settings Pane (recommended)**: Run `/translate settings` inside Claude Code to pick a preset, switch API format (`auto` / `openai` / `anthropic`), set thinking effort, save your API key, and run a live connection test.
-2. **CLI Configuration**:
-   ```bash
-   claude plugin configure cc-translate@cc-translate
-   ```
+2. Run `/plugin configure cc-translate@cc-translate` inside Claude Code and follow the prompts to set **plugin options**.
 3. **Environment Variables**: Set `CC_TRANSLATE_API_KEY`, or a preset-specific variable: `DEEPSEEK_API_KEY`, `ANTHROPIC_API_KEY` (or `CC_TRANSLATE_ANTHROPIC_API_KEY`), `ZHIPU_API_KEY`, `DASHSCOPE_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`.
+
+In a terminal, `claude plugin configure cc-translate@cc-translate` only lists options and shows which ones are set. To save settings from a script, add `--values-stdin` and pipe in a JSON object with single-line string values, such as `{"mode":"bilingual"}`. If a Windows launcher drops standard input, use the in-session command in step 2.
 
 ### Slash Commands
 
