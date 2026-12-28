@@ -7,7 +7,25 @@
 
 <p align="center">
   <a href="#简体中文"><strong>简体中文</strong></a> ·
+  <a href="docs/i18n/README.zh-TW.md">繁體中文</a> ·
   <a href="#english"><strong>English</strong></a> ·
+  <a href="docs/i18n/README.ja.md">日本語</a> ·
+  <a href="docs/i18n/README.ko.md">한국어</a> ·
+  <a href="docs/i18n/README.es.md">Español</a> ·
+  <a href="docs/i18n/README.fr.md">Français</a> ·
+  <a href="docs/i18n/README.de.md">Deutsch</a><br />
+  <a href="docs/i18n/README.pt.md">Português</a> ·
+  <a href="docs/i18n/README.ru.md">Русский</a> ·
+  <a href="docs/i18n/README.ar.md">العربية</a> ·
+  <a href="docs/i18n/README.it.md">Italiano</a> ·
+  <a href="docs/i18n/README.vi.md">Tiếng Việt</a> ·
+  <a href="docs/i18n/README.th.md">ไทย</a> ·
+  <a href="docs/i18n/README.id.md">Bahasa Indonesia</a> ·
+  <a href="docs/i18n/README.hi.md">हिन्दी</a> ·
+  <a href="docs/i18n/README.tr.md">Türkçe</a>
+</p>
+
+<p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/Claude%20Code-%3E%3D%202.1.287-6b8afd" alt="Claude Code >= 2.1.287" />
   <img src="https://img.shields.io/badge/Languages-16%2B-34d399" alt="16+ Languages" />
