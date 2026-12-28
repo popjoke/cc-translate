@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="../../README.md#简体中文">简体中文</a> ·
-  <a href="README.zh-TW.md">繁體中文</a> ·
+  <a href="README.zh-Hant.md">繁體中文</a> ·
   <a href="../../README.md#english">English</a> ·
   <a href="README.ja.md">日本語</a> ·
   <a href="README.ko.md">한국어</a> ·
@@ -84,7 +84,7 @@ Abre una nueva sesión o ejecuta `/reload-plugins`, y verifica con `/translate s
 | `/translate` / `/translate status` | Ver estado actual, idioma, protocolo y caché |
 | `/translate on` / `/translate off` | Activar o pausar la traducción |
 | `/translate only` / `/translate bilingual` | Modo solo español / modo bilingüe |
-| `/translate lang <auto\|código\|idioma>` | Cambiar idioma (`auto`, `es`, `zh-CN`, `ja`, `fr`, `de`...) |
+| `/translate lang <auto\|código\|idioma>` | Cambiar idioma (`auto`, `es`, `zh-Hans`, `ja`, `fr`, `de`...) |
 | `/translate thinking on\|off` | Activar o desactivar traducción del razonamiento |
 | `/translate format auto\|openai\|anthropic` | Cambiar protocolo API |
 | `/translate effort disabled\|default\|low\|medium\|high\|max` | Ajustar nivel de razonamiento del traductor |

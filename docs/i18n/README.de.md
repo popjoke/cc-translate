@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="../../README.md#简体中文">简体中文</a> ·
-  <a href="README.zh-TW.md">繁體中文</a> ·
+  <a href="README.zh-Hant.md">繁體中文</a> ·
   <a href="../../README.md#english">English</a> ·
   <a href="README.ja.md">日本語</a> ·
   <a href="README.ko.md">한국어</a> ·
@@ -84,7 +84,7 @@ Danach eine neue Sitzung öffnen oder `/reload-plugins` ausführen und mit `/tra
 | `/translate` / `/translate status` | Status, Sprache, Protokoll und Cache anzeigen |
 | `/translate on` / `/translate off` | Übersetzung aktivieren / pausieren |
 | `/translate only` / `/translate bilingual` | Nur Deutsch / Zweisprachig |
-| `/translate lang <auto\|Code\|Sprache>` | Sprache wechseln (`auto`, `de`, `zh-CN`, `ja`, `fr`...) |
+| `/translate lang <auto\|Code\|Sprache>` | Sprache wechseln (`auto`, `de`, `zh-Hans`, `ja`, `fr`...) |
 | `/translate thinking on\|off` | Übersetzung der Gedankengänge ein-/ausschalten |
 | `/translate format auto\|openai\|anthropic` | API-Protokoll wechseln |
 | `/translate effort disabled\|default\|low\|medium\|high\|max` | Denkstufe des Übersetzers festlegen |

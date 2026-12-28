@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="../../README.md#简体中文">简体中文</a> ·
-  <a href="README.zh-TW.md">繁體中文</a> ·
+  <a href="README.zh-Hant.md">繁體中文</a> ·
   <a href="../../README.md#english">English</a> ·
   <a href="README.ja.md">日本語</a> ·
   <a href="README.ko.md">한국어</a> ·
@@ -86,7 +86,7 @@ Dopo l'installazione, apri una nuova sessione o esegui `/reload-plugins`, quindi
 | `/translate` / `/translate status` | Mostra stato, lingua, protocollo e statistiche della cache |
 | `/translate on` / `/translate off` | Attiva o sospende la traduzione |
 | `/translate only` / `/translate bilingual` | Alterna tra modalità solo italiano e modalità bilingue |
-| `/translate lang <auto\|code\|name>` | Cambia lingua (es. `auto`, `it`, `zh-CN`, `ja`, `es`) |
+| `/translate lang <auto\|code\|name>` | Cambia lingua (es. `auto`, `it`, `zh-Hans`, `ja`, `es`) |
 | `/translate thinking on\|off` | Attiva/disattiva la traduzione del pensiero di Claude |
 | `/translate format auto\|openai\|anthropic` | Cambia protocollo API |
 | `/translate effort disabled\|default\|low\|medium\|high\|max` | Imposta lo sforzo di ragionamento del traduttore |

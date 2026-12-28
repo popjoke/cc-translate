@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="../../README.md#简体中文">简体中文</a> ·
-  <a href="README.zh-TW.md">繁體中文</a> ·
+  <a href="README.zh-Hant.md">繁體中文</a> ·
   <a href="../../README.md#english">English</a> ·
   <a href="README.ja.md">日本語</a> ·
   <a href="README.ko.md">한국어</a> ·
@@ -84,7 +84,7 @@ claude plugin install cc-translate --marketplace popjoke/cc-translate
 | `/translate` / `/translate status` | Показать режим, язык, протокол и статистику кэша |
 | `/translate on` / `/translate off` | Включить или приостановить перевод |
 | `/translate only` / `/translate bilingual` | Только родной язык / двуязычный режим |
-| `/translate lang <auto\|код\|язык>` | Сменить язык (`auto`, `ru`, `zh-CN`, `ja`, `de`...) |
+| `/translate lang <auto\|код\|язык>` | Сменить язык (`auto`, `ru`, `zh-Hans`, `ja`, `de`...) |
 | `/translate thinking on\|off` | Включить / выключить перевод размышлений |
 | `/translate format auto\|openai\|anthropic` | Переключить протокол API |
 | `/translate effort disabled\|default\|low\|medium\|high\|max` | Настроить уровень рассуждения переводчика |

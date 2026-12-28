@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="../../README.md#简体中文">简体中文</a> ·
-  <a href="README.zh-TW.md">繁體中文</a> ·
+  <a href="README.zh-Hant.md">繁體中文</a> ·
   <a href="../../README.md#english">English</a> ·
   <a href="README.ja.md">日本語</a> ·
   <a href="README.ko.md">한국어</a> ·
@@ -86,7 +86,7 @@ Sau khi cài đặt, hãy mở phiên mới hoặc chạy `/reload-plugins`, r�
 | `/translate` / `/translate status` | Xem trạng thái, ngôn ngữ, giao thức và thống kê cache |
 | `/translate on` / `/translate off` | Bật hoặc tạm dừng dịch |
 | `/translate only` / `/translate bilingual` | Chuyển đổi chế độ chỉ tiếng Việt / song ngữ |
-| `/translate lang <auto\|code\|name>` | Đổi ngôn ngữ mục tiêu (vd: `auto`, `vi`, `zh-CN`, `ja`, `es`) |
+| `/translate lang <auto\|code\|name>` | Đổi ngôn ngữ mục tiêu (vd: `auto`, `vi`, `zh-Hans`, `ja`, `es`) |
 | `/translate thinking on\|off` | Bật/tắt dịch quá trình suy nghĩ của Claude |
 | `/translate format auto\|openai\|anthropic` | Chuyển đổi định dạng giao thức API |
 | `/translate effort disabled\|default\|low\|medium\|high\|max` | Đặt mức suy luận của mô hình dịch |

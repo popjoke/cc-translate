@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="../../README.md#简体中文">简体中文</a> ·
-  <a href="README.zh-TW.md">繁體中文</a> ·
+  <a href="README.zh-Hant.md">繁體中文</a> ·
   <a href="../../README.md#english">English</a> ·
   <a href="README.ja.md">日本語</a> ·
   <a href="README.ko.md">한국어</a> ·
@@ -86,7 +86,7 @@ Setelah terpasang, buka sesi baru atau jalankan `/reload-plugins`, lalu verifika
 | `/translate` / `/translate status` | Menampilkan status, bahasa, protokol, dan statistik cache |
 | `/translate on` / `/translate off` | Mengaktifkan atau menjeda terjemahan |
 | `/translate only` / `/translate bilingual` | Beralih antara mode Bahasa Indonesia saja dan dwibahasa |
-| `/translate lang <auto\|code\|name>` | Mengganti bahasa target (mis. `auto`, `id`, `zh-CN`, `ja`, `es`) |
+| `/translate lang <auto\|code\|name>` | Mengganti bahasa target (mis. `auto`, `id`, `zh-Hans`, `ja`, `es`) |
 | `/translate thinking on\|off` | Mengaktifkan/mematikan terjemahan proses berpikir Claude |
 | `/translate format auto\|openai\|anthropic` | Mengganti format protokol API |
 | `/translate effort disabled\|default\|low\|medium\|high\|max` | Mengatur tingkat penalaran model penerjemah |

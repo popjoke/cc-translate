@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="#简体中文"><strong>简体中文</strong></a> ·
-  <a href="docs/i18n/README.zh-TW.md">繁體中文</a> ·
+  <a href="docs/i18n/README.zh-Hant.md">繁體中文</a> ·
   <a href="#english"><strong>English</strong></a> ·
   <a href="docs/i18n/README.ja.md">日本語</a> ·
   <a href="docs/i18n/README.ko.md">한국어</a> ·
@@ -69,8 +69,8 @@
 
 | 代码 | 语言 | 状态栏标识 | 代码 | 语言 | 状态栏标识 |
 | --- | --- | :---: | --- | --- | :---: |
-| `zh-CN` | 简体中文 (Simplified Chinese) | `中⇄EN` | `ru` | Русский (Russian) | `RU⇄EN` |
-| `zh-TW` | 繁體中文 (Traditional Chinese) | `繁⇄EN` | `ar` | العربية (Arabic) | `AR⇄EN` |
+| `zh-Hans` | 简体中文 (Simplified Chinese) | `中⇄EN` | `ru` | Русский (Russian) | `RU⇄EN` |
+| `zh-Hant` | 繁體中文 (Traditional Chinese) | `繁⇄EN` | `ar` | العربية (Arabic) | `AR⇄EN` |
 | `ja` | 日本語 (Japanese) | `日⇄EN` | `it` | Italiano (Italian) | `IT⇄EN` |
 | `ko` | 한국어 (Korean) | `한⇄EN` | `vi` | Tiếng Việt (Vietnamese) | `VI⇄EN` |
 | `es` | Español (Spanish) | `ES⇄EN` | `th` | ไทย (Thai) | `TH⇄EN` |
@@ -126,7 +126,7 @@ claude plugin install cc-translate --marketplace ./cc-translate
 | `/translate only` | 纯母语无感模式（默认，每条消息可点开查看英文原文） |
 | `/translate bilingual` | 双语对照模式 |
 | `/translate translation-first` / `original-first` | 切换双语显示顺序 |
-| `/translate lang <代码\|语言名>` | 切换目标语言（如 `zh-CN`、`ja`、`ko`、`es`、`fr`、`de`） |
+| `/translate lang <代码\|语言名>` | 切换目标语言（如 `zh-Hans`、`zh-Hant`、`ja`、`ko`、`es`、`fr`、`de`） |
 | `/translate thinking on\|off` | 开启 / 关闭 Claude 思考过程翻译 |
 | `/translate format auto\|openai\|anthropic` | 切换翻译接口协议（自动识别 / OpenAI / Anthropic） |
 | `/translate effort disabled\|default\|low\|medium\|high\|max` | 切换翻译模型思考等级 |
@@ -148,7 +148,7 @@ claude plugin install cc-translate --marketplace ./cc-translate
 
 - **Seamless Native-Language Mode (`only` by default)**: Write prompts and read clean native-language replies while Claude reasons in pure English. Every message includes a subtle toggle (`View sent English` / `View original English`) to inspect the English anytime, or switch to side-by-side `bilingual` mode.
 - **Optional Thinking-Block Translation (`translateThinking`)**: Toggle via `/translate thinking on|off` or `/translate settings`. Observes Claude's reasoning blocks **without ever mutating signed thinking payloads**, displaying a clean collapsible translated thinking note (`∴ Thinking (translated)`) right above the reply or tool call.
-- **16+ Built-in World Languages (Follows System Locale `auto` by Default)**: Simplified Chinese (`zh-CN`), Traditional Chinese (`zh-TW`), Japanese (`ja`), Korean (`ko`), Spanish (`es`), French (`fr`), German (`de`), Portuguese (`pt`), Russian (`ru`), Arabic (`ar`), Italian (`it`), Vietnamese (`vi`), Thai (`th`), Indonesian (`id`), Hindi (`hi`), Turkish (`tr`), plus any custom language—with smart detection even for unaccented Latin-script prompts and **fully localized settings menus matching your chosen language**.
+- **16+ Built-in World Languages (Follows System Locale `auto` by Default)**: Simplified Chinese (`zh-Hans`), Traditional Chinese (`zh-Hant`), Japanese (`ja`), Korean (`ko`), Spanish (`es`), French (`fr`), German (`de`), Portuguese (`pt`), Russian (`ru`), Arabic (`ar`), Italian (`it`), Vietnamese (`vi`), Thai (`th`), Indonesian (`id`), Hindi (`hi`), Turkish (`tr`), plus any custom language—with smart detection even for unaccented Latin-script prompts and **fully localized settings menus matching your chosen language**.
 - **Dual-Protocol API Engine (OpenAI & Anthropic)**:
   - **OpenAI Chat Completions (`/chat/completions`)**: Out-of-the-box presets for DeepSeek (default), Zhipu GLM, Qwen (DashScope), OpenAI, OpenRouter, local Ollama, and any OpenAI-compatible gateway.
   - **Anthropic Messages (`/v1/messages`)**: Native support for official `api.anthropic.com` (`x-api-key` + `anthropic-version`), `api.deepseek.com/anthropic`, and third-party Anthropic-compatible relays (with automatic `Authorization: Bearer` retry on HTTP 401).
@@ -208,7 +208,7 @@ In a terminal, `claude plugin configure cc-translate@cc-translate` only lists op
 | `/translate only` | Seamless native-language mode (default, with per-message original toggle) |
 | `/translate bilingual` | Side-by-side bilingual display mode |
 | `/translate translation-first` / `original-first` | Switch bilingual paragraph order |
-| `/translate lang <code\|name>` | Switch target language (`zh-CN`, `ja`, `ko`, `es`, `fr`, `de`, etc.) |
+| `/translate lang <code\|name>` | Switch target language (`zh-Hans`, `zh-Hant`, `ja`, `ko`, `es`, `fr`, `de`, etc.) |
 | `/translate thinking on\|off` | Toggle translating Claude's thinking blocks |
 | `/translate format auto\|openai\|anthropic` | Switch translation API protocol format |
 | `/translate effort disabled\|default\|low\|medium\|high\|max` | Adjust translator model thinking effort |

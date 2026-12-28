@@ -75,7 +75,7 @@ claude plugin install cc-translate --marketplace popjoke/cc-translate
 2. **會話內互動設定**：在 Claude Code 中執行 `/plugin configure cc-translate@cc-translate`。
 3. **環境變數**：設定 `CC_TRANSLATE_API_KEY`，或對應預設環境變數（`DEEPSEEK_API_KEY`、`ANTHROPIC_API_KEY`、`ZHIPU_API_KEY`、`DASHSCOPE_API_KEY`、`OPENAI_API_KEY`、`OPENROUTER_API_KEY`）。
 
-> 終端直接執行 `claude plugin configure cc-translate@cc-translate` 僅會列出設定項；腳本寫入請加 `--values-stdin` 並傳入單行字串值的 JSON（例如 `{"language":"zh-TW","translateThinking":"true"}`）。
+> 終端直接執行 `claude plugin configure cc-translate@cc-translate` 僅會列出設定項；腳本寫入請加 `--values-stdin` 並傳入單行字串值的 JSON（例如 `{"language":"zh-Hant","translateThinking":"true"}`）。
 
 ## 常用斜線指令
 
@@ -84,7 +84,7 @@ claude plugin install cc-translate --marketplace popjoke/cc-translate
 | `/translate` 或 `/translate status` | 查看目前狀態、語言、協定、版本與快取統計 |
 | `/translate on` / `/translate off` | 開啟 / 暫停翻譯 |
 | `/translate only` / `/translate bilingual` | 純母語無感模式 / 雙語對照模式 |
-| `/translate lang <auto\|代碼\|語言名>` | 切換語言（如 `auto`、`zh-TW`、`zh-CN`、`ja`、`ko`） |
+| `/translate lang <auto\|代碼\|語言名>` | 切換語言（如 `auto`、`zh-Hant`、`zh-Hans`、`ja`、`ko`） |
 | `/translate thinking on\|off` | 開啟 / 關閉 Claude 思考過程翻譯 |
 | `/translate format auto\|openai\|anthropic` | 切換翻譯協定格式 |
 | `/translate effort disabled\|default\|low\|medium\|high\|max` | 調整翻譯模型思考等級 |

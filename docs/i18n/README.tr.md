@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="../../README.md#简体中文">简体中文</a> ·
-  <a href="README.zh-TW.md">繁體中文</a> ·
+  <a href="README.zh-Hant.md">繁體中文</a> ·
   <a href="../../README.md#english">English</a> ·
   <a href="README.ja.md">日本語</a> ·
   <a href="README.ko.md">한국어</a> ·
@@ -86,7 +86,7 @@ Kurulumdan sonra yeni bir oturum açın veya `/reload-plugins` çalıştırın v
 | `/translate` / `/translate status` | Durum, dil, protokol ve önbellek istatistiklerini göster |
 | `/translate on` / `/translate off` | Çeviriyi etkinleştir veya geçici olarak duraklat |
 | `/translate only` / `/translate bilingual` | Yalnızca Türkçe ve çift dilli mod arasında geçiş yap |
-| `/translate lang <auto\|code\|name>` | Hedef dili değiştir (örn. `auto`, `tr`, `zh-CN`, `ja`, `es`) |
+| `/translate lang <auto\|code\|name>` | Hedef dili değiştir (örn. `auto`, `tr`, `zh-Hans`, `ja`, `es`) |
 | `/translate thinking on\|off` | Claude'un düşünme süreci çevirisini aç/kapat |
 | `/translate format auto\|openai\|anthropic` | API protokol biçimini değiştir |
 | `/translate effort disabled\|default\|low\|medium\|high\|max` | Çeviri modelinin düşünme seviyesini ayarla |

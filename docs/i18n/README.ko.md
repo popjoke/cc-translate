@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="../../README.md#简体中文">简体中文</a> ·
-  <a href="README.zh-TW.md">繁體中文</a> ·
+  <a href="README.zh-Hant.md">繁體中文</a> ·
   <a href="../../README.md#english">English</a> ·
   <a href="README.ja.md">日本語</a> ·
   <strong>한국어</strong> ·
@@ -84,7 +84,7 @@ claude plugin install cc-translate --marketplace popjoke/cc-translate
 | `/translate` / `/translate status` | 현재 모드, 언어, 프로토콜, 캐시 통계 확인 |
 | `/translate on` / `/translate off` | 번역 켜기 / 끄기 |
 | `/translate only` / `/translate bilingual` | 한국어만 모드 / 이중 언어 모드 |
-| `/translate lang <auto\|code\|name>` | 대상 언어 변경 (`auto`, `ko`, `zh-CN`, `ja`, `es` 등) |
+| `/translate lang <auto\|code\|name>` | 대상 언어 변경 (`auto`, `ko`, `zh-Hans`, `ja`, `es` 등) |
 | `/translate thinking on\|off` | Claude 사고 과정 번역 켜기 / 끄기 |
 | `/translate format auto\|openai\|anthropic` | API 프로토콜 전환 |
 | `/translate effort disabled\|default\|low\|medium\|high\|max` | 번역 모델 추론 강도 설정 |

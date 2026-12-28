@@ -97,7 +97,7 @@ const USAGE = [
   '  on | off                       Enable / disable translation (开启 / 关闭翻译)',
   '  only | bilingual               Native-only seamless mode / bilingual mode (纯母语 / 双语对照)',
   '  translation-first | original-first  Bilingual order (双语显示顺序)',
-  '  lang <code|name>               Switch language (e.g. zh-CN, zh-TW, ja, ko, es, fr, de, pt, ru, ar, it, vi, th, id, hi, tr)',
+  '  lang <code|name>               Switch language (e.g. zh-Hans, zh-Hant, ja, ko, es, fr, de, pt, ru, ar, it, vi, th, id, hi, tr)',
   '  thinking on|off                Toggle translating Claude thinking blocks (开启 / 关闭思考过程翻译)',
   '  format auto|openai|anthropic   Switch API protocol format (切换 OpenAI / Anthropic 协议)',
   '  effort disabled|default|low|medium|high|max   Set translator thinking effort (切换翻译模型思考等级)',

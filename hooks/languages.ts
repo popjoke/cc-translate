@@ -10,8 +10,8 @@ export type LanguageSpec = {
 }
 
 export const SUPPORTED_LANGUAGES: readonly LanguageSpec[] = [
-  { code: 'zh-CN', aliases: ['zh', 'cn', 'zh-cn', 'chinese', 'simplified chinese', '简体中文', '中文'], name: 'Simplified Chinese', nativeName: '简体中文', shortTag: '中⇄EN', script: 'cjk' },
-  { code: 'zh-TW', aliases: ['zh-tw', 'zh-hk', 'tw', 'traditional chinese', '繁體中文', '繁体中文'], name: 'Traditional Chinese', nativeName: '繁體中文', shortTag: '繁⇄EN', script: 'cjk' },
+  { code: 'zh-Hans', aliases: ['zh', 'zh-hans', 'hans', 'chinese', 'simplified chinese', '简体中文', '中文'], name: 'Simplified Chinese', nativeName: '简体中文', shortTag: '中⇄EN', script: 'cjk' },
+  { code: 'zh-Hant', aliases: ['zh-hant', 'hant', 'traditional chinese', '繁體中文', '繁体中文'], name: 'Traditional Chinese', nativeName: '繁體中文', shortTag: '繁⇄EN', script: 'cjk' },
   { code: 'ja', aliases: ['ja', 'jp', 'japanese', '日本語', '日语'], name: 'Japanese', nativeName: '日本語', shortTag: '日⇄EN', script: 'cjk' },
   { code: 'ko', aliases: ['ko', 'kr', 'korean', '한국어', '韩语'], name: 'Korean', nativeName: '한국어', shortTag: '한⇄EN', script: 'cjk' },
   { code: 'es', aliases: ['es', 'spanish', 'español', '西班牙语'], name: 'Spanish', nativeName: 'Español', shortTag: 'ES⇄EN', script: 'latin' },
@@ -30,6 +30,21 @@ export const SUPPORTED_LANGUAGES: readonly LanguageSpec[] = [
 
 export const DEFAULT_LANGUAGE_SPEC = SUPPORTED_LANGUAGES[0]!
 
+function resolveChineseScript(bcp47Tag: string): 'zh-Hant' | 'zh-Hans' | null {
+  const cleaned = bcp47Tag.split('.')[0]!.replace(/_/g, '-').trim()
+  if (!cleaned || !/^zh(?:$|-)/i.test(cleaned)) return null
+  if (/hant/i.test(cleaned)) return 'zh-Hant'
+  if (/hans/i.test(cleaned)) return 'zh-Hans'
+  try {
+    const script = new Intl.Locale(cleaned).maximize().script
+    if (script === 'Hant') return 'zh-Hant'
+    if (script === 'Hans') return 'zh-Hans'
+  } catch {
+    // ignore malformed locale tags
+  }
+  return 'zh-Hans'
+}
+
 export function detectSystemLanguage(envLocale?: string): LanguageSpec {
   const candidates: string[] = []
   if (envLocale && envLocale.trim()) candidates.push(envLocale.trim())
@@ -41,15 +56,11 @@ export function detectSystemLanguage(envLocale?: string): LanguageSpec {
   }
 
   for (const raw of candidates) {
-    // Normalize e.g. "zh_TW.UTF-8" -> "zh-tw", "ja_JP.UTF-8" -> "ja-jp"
+    // Normalize e.g. "zh_Hant.UTF-8" -> "zh-hant", "ja_JP.UTF-8" -> "ja-jp"
     const cleaned = raw.split('.')[0]!.replace(/_/g, '-').toLowerCase()
     if (!cleaned || cleaned === 'c' || cleaned === 'posix') continue
-    if (cleaned.startsWith('zh-tw') || cleaned.startsWith('zh-hk') || cleaned.startsWith('zh-mo') || cleaned.includes('hant')) {
-      return resolveLanguageSpec('zh-TW')
-    }
-    if (cleaned.startsWith('zh')) {
-      return resolveLanguageSpec('zh-CN')
-    }
+    const zhCode = resolveChineseScript(cleaned)
+    if (zhCode) return resolveLanguageSpec(zhCode)
     const base = cleaned.split('-')[0]!
     if (base === 'en') continue
     const match = SUPPORTED_LANGUAGES.find(l => l.code.toLowerCase() === cleaned || l.code.toLowerCase() === base)
@@ -70,6 +81,11 @@ export function resolveLanguageSpec(input?: string): LanguageSpec {
       lang.aliases.includes(lower),
   )
   if (found) return found
+  const zhCode = resolveChineseScript(raw)
+  if (zhCode) {
+    const zhSpec = SUPPORTED_LANGUAGES.find(l => l.code === zhCode)
+    if (zhSpec) return zhSpec
+  }
   return {
     code: raw,
     aliases: [],
@@ -82,7 +98,7 @@ export function resolveLanguageSpec(input?: string): LanguageSpec {
 
 export function isChineseLanguage(langName: string): boolean {
   const spec = resolveLanguageSpec(langName)
-  return spec.code === 'zh-CN' || spec.code === 'zh-TW'
+  return spec.code === 'zh-Hans' || spec.code === 'zh-Hant'
 }
 
 export type UiLabels = {
@@ -146,7 +162,7 @@ export type UiLabels = {
   closeBtn: string
 }
 
-const ZH_CN_LABELS: UiLabels = {
+const ZH_HANS_LABELS: UiLabels = {
   onlyMode: '仅中文',
   bilingualMode: '双语对照',
   onChip: '● 开启',
@@ -212,7 +228,7 @@ const ZH_CN_LABELS: UiLabels = {
   closeBtn: '关闭',
 }
 
-const ZH_TW_LABELS: UiLabels = {
+const ZH_HANT_LABELS: UiLabels = {
   onlyMode: '僅中文',
   bilingualMode: '雙語對照',
   onChip: '● 開啟',
@@ -677,10 +693,10 @@ const EN_FALLBACK_LABELS: UiLabels = {
 export function uiLabelsFor(langName: string): UiLabels {
   const spec = resolveLanguageSpec(langName)
   switch (spec.code) {
-    case 'zh-CN':
-      return ZH_CN_LABELS
-    case 'zh-TW':
-      return ZH_TW_LABELS
+    case 'zh-Hans':
+      return ZH_HANS_LABELS
+    case 'zh-Hant':
+      return ZH_HANT_LABELS
     case 'ja':
       return JA_LABELS
     case 'ko':

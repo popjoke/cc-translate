@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="../../README.md#简体中文">简体中文</a> ·
-  <a href="README.zh-TW.md">繁體中文</a> ·
+  <a href="README.zh-Hant.md">繁體中文</a> ·
   <a href="../../README.md#english">English</a> ·
   <a href="README.ja.md">日本語</a> ·
   <a href="README.ko.md">한국어</a> ·
@@ -86,7 +86,7 @@ claude plugin install cc-translate --marketplace popjoke/cc-translate
 | `/translate` / `/translate status` | स्थिति, भाषा, प्रोटोकॉल और कैश आँकड़े देखें |
 | `/translate on` / `/translate off` | अनुवाद चालू या अस्थायी रूप से बंद करें |
 | `/translate only` / `/translate bilingual` | केवल हिंदी और द्विभाषी मोड के बीच स्विच करें |
-| `/translate lang <auto\|code\|name>` | लक्ष्य भाषा बदलें (उदा. `auto`, `hi`, `zh-CN`, `ja`, `es`) |
+| `/translate lang <auto\|code\|name>` | लक्ष्य भाषा बदलें (उदा. `auto`, `hi`, `zh-Hans`, `ja`, `es`) |
 | `/translate thinking on\|off` | Claude की सोचने की प्रक्रिया का अनुवाद चालू/बंद करें |
 | `/translate format auto\|openai\|anthropic` | API प्रोटोकॉल प्रारूप बदलें |
 | `/translate effort disabled\|default\|low\|medium\|high\|max` | अनुवाद मॉडल का थिंकिंग स्तर सेट करें |
