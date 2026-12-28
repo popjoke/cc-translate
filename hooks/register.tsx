@@ -2,7 +2,8 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, PluginOptions, Register, RenderElement, RenderInput } from 'claude-code'
 
 import type { ApiFormat, BilingualOrder, DisplayMode, ThinkingEffort, ToggleOverride, TranslationRecord } from '../types'
-import { blocksPrompt, labelPrompt, toEnglishPrompt, wholePrompt } from './prompts'
+import { resolveLanguageSpec, SUPPORTED_LANGUAGES, uiLabelsFor } from './languages'
+import { blocksPrompt, labelPrompt, thinkingPrompt, toEnglishPrompt, wholePrompt } from './prompts'
 import {
   buildProviderChain,
   cleanText,
@@ -35,8 +36,10 @@ const SETTINGS_PANE_ID = 'cc-translate-settings'
 const enabledAtom = atom({ plugin: 'cc-translate', key: 'enabled' } as const, '' as ToggleOverride)
 const modeAtom = atom({ plugin: 'cc-translate', key: 'mode' } as const, '' as '' | DisplayMode)
 const orderAtom = atom({ plugin: 'cc-translate', key: 'order' } as const, '' as '' | BilingualOrder)
+const languageAtom = atom({ plugin: 'cc-translate', key: 'language' } as const, '')
 const formatAtom = atom({ plugin: 'cc-translate', key: 'apiFormat' } as const, '' as '' | ApiFormat)
 const effortAtom = atom({ plugin: 'cc-translate', key: 'thinkingEffort' } as const, '' as '' | ThinkingEffort)
+const thinkingAtom = atom({ plugin: 'cc-translate', key: 'translateThinking' } as const, '' as ToggleOverride)
 const visionAtom = atom({ plugin: 'cc-translate', key: 'visionContext' } as const, '' as ToggleOverride)
 const providerAtom = atom({ plugin: 'cc-translate', key: 'provider' } as const, '')
 const showBarAtom = atom({ plugin: 'cc-translate', key: 'showBar' } as const, '' as ToggleOverride)
@@ -45,6 +48,7 @@ const translatedRef = { plugin: 'cc-translate', key: 'translated' } as const
 const originalRef = { plugin: 'cc-translate', key: 'original' } as const
 const englishRef = { plugin: 'cc-translate', key: 'english' } as const
 const showOriginalRef = { plugin: 'cc-translate', key: 'showOriginal' } as const
+const hideThinkingRef = { plugin: 'cc-translate', key: 'hideThinking' } as const
 
 const MODES: readonly DisplayMode[] = ['only', 'bilingual']
 const ORDERS: readonly BilingualOrder[] = ['translation-first', 'original-first']
@@ -52,23 +56,23 @@ const FORMATS: readonly ApiFormat[] = ['auto', 'openai', 'anthropic']
 const EFFORTS: readonly ThinkingEffort[] = ['disabled', 'default', 'low', 'medium', 'high', 'max']
 
 const MODE_LABEL: Record<DisplayMode, string> = {
-  only: '仅中文（无感模式）',
-  bilingual: '中英双语对照',
+  only: 'Native Only / 纯母语无感',
+  bilingual: 'Bilingual / 双语对照',
 }
 
 const FORMAT_LABEL: Record<ApiFormat, string> = {
-  auto: '自动识别 (auto)',
-  openai: 'OpenAI 格式',
-  anthropic: 'Anthropic 格式',
+  auto: 'Auto (auto)',
+  openai: 'OpenAI Chat Completions',
+  anthropic: 'Anthropic Messages',
 }
 
 const EFFORT_LABEL: Record<ThinkingEffort, string> = {
-  disabled: '关闭思考 (disabled，最快)',
-  default: '服务端默认 (default)',
-  low: '低思考 (low)',
-  medium: '中思考 (medium)',
-  high: '高思考 (high)',
-  max: '极限思考 (max)',
+  disabled: 'disabled (fastest / 关闭思考)',
+  default: 'default (provider default / 默认)',
+  low: 'low (低思考)',
+  medium: 'medium (中思考)',
+  high: 'high (高思考)',
+  max: 'max (极限思考)',
 }
 
 const SETTLE_MS = 1200
@@ -82,20 +86,20 @@ const SAVED_LIMIT = 2_400_000
 const SAVED_INDEX_KEY = 'cc_saved_index'
 
 const USAGE = [
-  '用法: /translate <子命令>',
-  '  on | off                       开启 / 关闭翻译',
-  '  only                           纯中文无感模式（默认，可单条点开看英文）',
-  '  bilingual                      中英双语对照模式',
-  '  translation-first              双语模式：中文在前',
-  '  original-first                 双语模式：英文在前',
-  '  format auto|openai|anthropic   切换翻译接口协议格式（兼容 OpenAI 与 Anthropic）',
-  '  effort disabled|default|low|medium|high|max   切换思考等级（如 DeepSeek Flash max）',
-  '  vision on|off                  开启 / 关闭识图上下文辅助翻译',
-  '  provider <预设名|default>      切换主翻译通道（deepseek / deepseek-anthropic / anthropic / zhipu / qwen / openai / openrouter / ollama）',
-  '  bar on|off                     显示 / 隐藏输入框上方快捷栏',
-  '  settings                       打开交互式设置面板',
-  '  test                           测试当前翻译接口连接与延迟',
-  '  status                         查看当前状态与通道配置',
+  'Usage / 用法: /translate <subcommand>',
+  '  on | off                       Enable / disable translation (开启 / 关闭翻译)',
+  '  only | bilingual               Native-only seamless mode / bilingual mode (纯母语 / 双语对照)',
+  '  translation-first | original-first  Bilingual order (双语显示顺序)',
+  '  lang <code|name>               Switch language (e.g. zh-CN, zh-TW, ja, ko, es, fr, de, pt, ru, ar, it, vi, th, id, hi, tr)',
+  '  thinking on|off                Toggle translating Claude thinking blocks (开启 / 关闭思考过程翻译)',
+  '  format auto|openai|anthropic   Switch API protocol format (切换 OpenAI / Anthropic 协议)',
+  '  effort disabled|default|low|medium|high|max   Set translator thinking effort (切换翻译模型思考等级)',
+  '  vision on|off                  Toggle vision-aware prompt translation (开启 / 关闭识图辅助翻译)',
+  '  provider <preset|default>      Switch active provider preset (切换主翻译通道)',
+  '  bar on|off                     Show / hide compact status bar (显示 / 隐藏状态栏)',
+  '  settings                       Open interactive settings pane (打开交互设置面板)',
+  '  test                           Test translation API connectivity & latency (测试接口连接)',
+  '  status                         Show status, language, protocol & cache stats (查看当前状态)',
 ].join('\n')
 
 type AskQuestionOption = { label: string; description?: string; [k: string]: unknown }
@@ -111,7 +115,6 @@ type AskQuestionResult = {
   [k: string]: unknown
 }
 
-// Bounded in-memory LRU cache to prevent unbounded growth in long 100+ turn sessions
 class MemoryLru<V> {
   private map = new Map<string, V>()
   constructor(private readonly maxEntries: number) {}
@@ -142,9 +145,10 @@ class MemoryLru<V> {
   }
 }
 
-type Priority = 0 | 1 | 2 // 0 = user prompt (highest), 1 = active reply/dialog, 2 = tool labels/backfill
+type Priority = 0 | 1 | 2
 type QueueItem = { priority: Priority; resolve: () => void }
 type ContextTurn = { role: 'user' | 'assistant'; text: string }
+type ThinkingRef = { id: string; source: string; target: string }
 
 type RuntimeContext = {
   options: Record<string, PluginOptions[string]>
@@ -156,6 +160,9 @@ type RuntimeContext = {
   blockCache: MemoryLru<string>
   promptOrigCache: MemoryLru<string>
   promptEngCache: MemoryLru<string>
+  pendingThinking: ThinkingRef | null
+  replyThinkingMap: MemoryLru<ThinkingRef>
+  toolThinkingMap: MemoryLru<ThinkingRef>
   recentTurns: ContextTurn[]
   running: number
   queue: QueueItem[]
@@ -175,6 +182,9 @@ function createContext(configuredOptions: PluginOptions): RuntimeContext {
     blockCache: new MemoryLru(1200),
     promptOrigCache: new MemoryLru(300),
     promptEngCache: new MemoryLru(300),
+    pendingThinking: null,
+    replyThinkingMap: new MemoryLru(200),
+    toolThinkingMap: new MemoryLru(200),
     recentTurns: [],
     running: 0,
     queue: [],
@@ -205,6 +215,7 @@ function clearSessionTransient(ctx: RuntimeContext, resetContext: boolean): void
     timer.cancel()
   }
   ctx.pendingTimers.clear()
+  ctx.pendingThinking = null
   if (resetContext) {
     ctx.recentTurns = []
   }
@@ -214,12 +225,12 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-function languageOf(options: PluginOptions): string {
-  return cleanText(options.language) || DEFAULT_LANGUAGE
-}
-
 function replyCacheId(target: string, source: string): string {
   return hash(`reply:${target}:${source.trim()}`)
+}
+
+function thinkingCacheId(target: string, source: string): string {
+  return hash(`think:${target}:${source.trim()}`)
 }
 
 function blockCacheId(target: string, blockText: string): string {
@@ -311,6 +322,13 @@ async function isEnabled($: EngineInterface, ctx: RuntimeContext): Promise<boole
   return optBool(ctx.options.enabled, true)
 }
 
+async function getLanguage($: EngineInterface, ctx: RuntimeContext): Promise<string> {
+  const v = await read($, languageAtom)
+  if (v) return resolveLanguageSpec(v).name
+  const cfg = cleanText(ctx.options.language)
+  return resolveLanguageSpec(cfg || DEFAULT_LANGUAGE).name
+}
+
 async function getMode($: EngineInterface, ctx: RuntimeContext): Promise<DisplayMode> {
   const v = await read($, modeAtom)
   if (v === 'only' || v === 'bilingual') return v
@@ -339,6 +357,13 @@ async function getEffort($: EngineInterface, ctx: RuntimeContext): Promise<Think
   return EFFORTS.includes(cfg as ThinkingEffort) ? (cfg as ThinkingEffort) : 'disabled'
 }
 
+async function isTranslateThinkingEnabled($: EngineInterface, ctx: RuntimeContext): Promise<boolean> {
+  const v = await read($, thinkingAtom)
+  if (v === 'on') return true
+  if (v === 'off') return false
+  return optBool(ctx.options.translateThinking, false)
+}
+
 async function isVisionEnabled($: EngineInterface, ctx: RuntimeContext): Promise<boolean> {
   const v = await read($, visionAtom)
   if (v === 'on') return true
@@ -362,7 +387,8 @@ function persistStore($: EngineInterface, ctx: RuntimeContext, key: string, valu
       if (!ctx.storeIndex) {
         const listed = await $.store.get(SAVED_INDEX_KEY)
         ctx.storeIndex = (Array.isArray(listed) ? listed : []).filter(
-          (entry): entry is [string, number] => Array.isArray(entry) && typeof entry[0] === 'string' && typeof entry[1] === 'number',
+          (entry): entry is [string, number] =>
+            Array.isArray(entry) && typeof entry[0] === 'string' && typeof entry[1] === 'number',
         )
       }
       ctx.storeIndex = ctx.storeIndex.filter(entry => entry[0] !== key)
@@ -473,24 +499,24 @@ async function saveSensitiveApiKey($: EngineInterface, keyValue: string): Promis
   const trimmed = keyValue.trim()
   if (!trimmed) return undefined
   if (/[\r\n]/.test(trimmed)) {
-    await $.ui.toast('cc-translate: API Key 不能包含换行符')
+    await $.ui.toast('cc-translate: API key must be a single line')
     return undefined
   }
   try {
     const rows = await $.config.list()
     const owner = rows.find(row => row.key === `${$.plugin.name}.baseUrl`)?.provider.plugin
-    if (!owner) throw new Error('无法定位插件配置项')
+    if (!owner) throw new Error('Plugin configuration entry not found')
     const cli = await findClaudeCli($)
     const res = await $.process.run([cli, 'plugin', 'configure', owner, '--values-stdin', '--json'], {
       env: owner.endsWith('@inline') ? { CLAUDE_CODE_PLUGIN_DIRS: $.plugin.root } : undefined,
       stdin: JSON.stringify({ apiKey: trimmed }),
       timeoutMs: 10000,
     })
-    if (res.exitCode !== 0) throw new Error('配置写入失败')
+    if (res.exitCode !== 0) throw new Error('Failed to write API key')
     return trimmed
   } catch {
     await $.ui.toast(
-      'cc-translate: 未能自动写入密钥，请使用 /plugin configure 或设置 DEEPSEEK_API_KEY / CC_TRANSLATE_API_KEY 环境变量',
+      'cc-translate: Could not auto-save API key. Use /plugin configure or set DEEPSEEK_API_KEY / CC_TRANSLATE_API_KEY.',
     )
     return undefined
   }
@@ -510,10 +536,6 @@ async function completeRequest(
   return completeWithFallback($, ctx.options, fmt, pref, eff, systemPrompt, input, images)
 }
 
-/**
- * Translate a user prompt into English while stripping out fenced code blocks / long logs
- * so code is never sent to the translator or modified, and injecting recent conversation context.
- */
 async function translateOutgoingPrompt(
   $: EngineInterface,
   ctx: RuntimeContext,
@@ -522,12 +544,13 @@ async function translateOutgoingPrompt(
 ): Promise<string> {
   const protectedPrompt = protectFencedCode(typedText)
   const hasImages = Boolean(images && images.length > 0)
+  const lang = await getLanguage($, ctx)
   const contextSummary = buildContextSummary(ctx)
   const rawEnglish = await withPriorityLimit(ctx, 0, () =>
     completeRequest(
       $,
       ctx,
-      toEnglishPrompt(languageOf(ctx.options), hasImages, contextSummary),
+      toEnglishPrompt(lang, hasImages, contextSummary),
       protectedPrompt.text,
       hasImages ? images : undefined,
     ),
@@ -554,9 +577,6 @@ async function translateSingleBlock(
   return translated
 }
 
-/**
- * Pre-translate finalized earlier blocks while Claude is still streaming a long reply.
- */
 async function pretranslateCompletedBlocks(
   $: EngineInterface,
   ctx: RuntimeContext,
@@ -565,7 +585,6 @@ async function pretranslateCompletedBlocks(
 ): Promise<void> {
   const allBlocks = splitBlocks(source)
   if (allBlocks.length < 2) return
-  // Everything before the last block is separated by a blank line and already finalized
   const finalizedProse = allBlocks
     .slice(0, -1)
     .filter(needsTranslation)
@@ -580,7 +599,7 @@ async function pretranslateCompletedBlocks(
         $.ui.invalidate('ui.render')
       })
       .catch(() => {
-        // Tail full-reply pass will retry if needed
+        // Full reply pass retries if needed
       })
       .finally(() => {
         ctx.inflightBlocks.delete(bId)
@@ -602,12 +621,53 @@ async function publishReplyRecord(
   }
 }
 
-/**
- * Chunked, parallel, progressively rendered translation for replies of any length.
- * - Reuses per-block cache from streaming pre-translation or earlier turns.
- * - Splits long replies into bounded chunks (~6 blocks / 1600 chars) translated concurrently.
- * - Updates UI progressively as each chunk completes so users don't wait for the entire long document.
- */
+async function translateThinkingBlock(
+  $: EngineInterface,
+  ctx: RuntimeContext,
+  id: string,
+  thinkingText: string,
+  target: string,
+  attempt = 1,
+): Promise<void> {
+  if (ctx.inflight.has(id)) return
+  ctx.inflight.add(id)
+  let failed = false
+  try {
+    const existing = await getSavedTranslation($, ctx, id)
+    if (existing) {
+      await $.state.set({ ...translatedRef, id }, existing)
+      return
+    }
+    const started = await safeNow($)
+    const protectedText = protectFencedCode(thinkingText)
+    const contextSummary = buildContextSummary(ctx)
+    // Thinking blocks are often intermediate notes: use fast effort if text is short so UI feels instant
+    const curEffort = await getEffort($, ctx)
+    const eff: ThinkingEffort =
+      thinkingText.length < 300 && (curEffort === 'high' || curEffort === 'max') ? 'disabled' : curEffort
+    const raw = await withPriorityLimit(ctx, 1, () =>
+      completeRequest($, ctx, thinkingPrompt(target, contextSummary), protectedText.text, undefined, eff),
+    )
+    const restored = restoreFencedCode(raw, protectedText.blocks)
+    const finished = await safeNow($)
+    const ms = started > 0 && finished >= started ? finished - started : 0
+    await publishReplyRecord($, ctx, id, { whole: restored, ms }, true)
+    $.ui.invalidate('ui.render')
+  } catch (err) {
+    failed = true
+    if (attempt >= MAX_ATTEMPTS) {
+      await $.ui.toast(`cc-translate: ${describeError(err)}`)
+    }
+  } finally {
+    ctx.inflight.delete(id)
+  }
+  if (failed && attempt < MAX_ATTEMPTS) {
+    $.clock.after(RETRY_MS, () => {
+      void translateThinkingBlock($, ctx, id, thinkingText, target, attempt + 1)
+    })
+  }
+}
+
 async function translateReply(
   $: EngineInterface,
   ctx: RuntimeContext,
@@ -634,11 +694,10 @@ async function translateReply(
 
     if (proseBlocks.length === 0) return
 
-    // Single-block reply -> direct translation with fenced code protection
     if (proseBlocks.length === 1) {
       const bId = blockCacheId(target, proseBlocks[0]!)
-      let translated = await getSavedBlock($, ctx, bId)
-      if (translated === undefined) {
+      const cachedBlock = await getSavedBlock($, ctx, bId)
+      if (cachedBlock === undefined) {
         const protectedSource = protectFencedCode(source)
         const contextSummary = buildContextSummary(ctx)
         const rawWhole = await withPriorityLimit(ctx, 1, () =>
@@ -656,12 +715,11 @@ async function translateReply(
       }
       const finished = await safeNow($)
       const ms = started > 0 && finished >= started ? finished - started : 0
-      await publishReplyRecord($, ctx, id, { blocks: [translated], ms }, true)
+      await publishReplyRecord($, ctx, id, { blocks: [cachedBlock], ms }, true)
       pushContextTurn(ctx, 'assistant', source)
       return
     }
 
-    // Multi-block reply: resolve already-cached blocks first
     const resultBlocks: (string | undefined)[] = await Promise.all(
       proseBlocks.map(text => getSavedBlock($, ctx, blockCacheId(target, text))),
     )
@@ -676,7 +734,6 @@ async function translateReply(
       return
     }
 
-    // Collect uncached blocks and split into bounded chunks for parallel translation
     const missingOrigIndices: number[] = []
     const missingTexts: string[] = []
     for (let i = 0; i < proseBlocks.length; i++) {
@@ -689,7 +746,6 @@ async function translateReply(
     const chunks = chunkProseBlocks(missingTexts, 6, 1600)
     const contextSummary = buildContextSummary(ctx)
 
-    // If some blocks were already pre-translated during streaming, show partial progress right away
     if (doneCount > 0) {
       await publishReplyRecord(
         $,
@@ -717,11 +773,9 @@ async function translateReply(
           const parsed = parseBlocksOutput(raw, chunk.blocks.length)
           if (!parsed) {
             if (chunks.length === 1) {
-              // Single chunk failed tag parsing -> use whole-reply fallback with fenced code protection
               chunkFallbackNeeded = true
               return
             }
-            // For multi-chunk long replies, fall back block-by-block only for this failed chunk
             const repaired = await Promise.all(
               chunk.blocks.map(text => translateSingleBlock($, ctx, text, target, 1)),
             )
@@ -734,7 +788,7 @@ async function translateReply(
             const fixed = await Promise.all(
               parsed.map((out, k) => {
                 const src = chunk.blocks[k] ?? ''
-                if (isUntranslatedEcho(src, out)) {
+                if (isUntranslatedEcho(src, out, target)) {
                   return withPriorityLimit(ctx, 1, () =>
                     completeRequest($, ctx, wholePrompt(target, contextSummary), src),
                   ).catch(() => out)
@@ -753,7 +807,6 @@ async function translateReply(
           }
         }
 
-        // Progressive UI update as each chunk completes on multi-chunk long replies
         if (chunks.length > 1 && doneCount < totalCount) {
           await publishReplyRecord(
             $,
@@ -817,7 +870,6 @@ async function translateLabel(
       return
     }
     const started = await safeNow($)
-    // Short 1-line UI/tool labels don't need deep max thinking: keep them snappy while prompts/replies use full effort
     const curEffort = await getEffort($, ctx)
     const labelEffort: ThinkingEffort =
       label.length < 100 && (curEffort === 'high' || curEffort === 'max') ? 'disabled' : curEffort
@@ -867,9 +919,10 @@ async function renderStepLabel(
   slot: string,
   label: string,
 ): Promise<string | undefined> {
-  const english = isMostlyEnglish(label)
+  const lang = await getLanguage($, ctx)
+  const english = isMostlyEnglish(label, lang)
   if (english === undefined || (mode === 'only' && !english)) return undefined
-  const target = english ? languageOf(ctx.options) : 'English'
+  const target = english ? lang : 'English'
   const id = labelCacheId(target, label)
   const cached = await getSavedTranslation($, ctx, id)
   if (cached?.whole !== undefined) {
@@ -886,17 +939,38 @@ async function translateWrittenContent(
 ): Promise<void> {
   if (!(await isEnabled($, ctx))) return
   const mode = await getMode($, ctx)
-  const targetLang = languageOf(ctx.options)
+  const targetLang = await getLanguage($, ctx)
+  const doThinking = await isTranslateThinkingEnabled($, ctx)
+
   for (const block of content) {
-    if (block.type === 'text' && typeof block.text === 'string') {
-      const source = block.text
-      const english = isMostlyEnglish(source)
+    if (block.type === 'thinking' && typeof block.thinking === 'string') {
+      if (!doThinking) continue
+      const thought = block.thinking.trim()
+      if (!thought) continue
+      const english = isMostlyEnglish(thought, targetLang)
       if (english === undefined || (mode === 'only' && !english)) continue
       const target = english ? targetLang : 'English'
-      void translateReply($, ctx, replyCacheId(target, source), source, target)
+      const tId = thinkingCacheId(target, thought)
+      ctx.pendingThinking = { id: tId, source: thought, target }
+      void translateThinkingBlock($, ctx, tId, thought, target)
+    } else if (block.type === 'text' && typeof block.text === 'string') {
+      const source = block.text
+      const english = isMostlyEnglish(source, targetLang)
+      if (english === undefined || (mode === 'only' && !english)) continue
+      const target = english ? targetLang : 'English'
+      const rId = replyCacheId(target, source)
+      if (ctx.pendingThinking) {
+        ctx.replyThinkingMap.set(rId, ctx.pendingThinking)
+        ctx.pendingThinking = null
+      }
+      void translateReply($, ctx, rId, source, target)
     } else if (block.type === 'tool_use' && typeof block.name === 'string') {
+      if (ctx.pendingThinking && typeof block.id === 'string') {
+        ctx.toolThinkingMap.set(block.id, ctx.pendingThinking)
+        ctx.pendingThinking = null
+      }
       const label = labelOf(block.name, block.input)
-      const english = label === undefined ? undefined : isMostlyEnglish(label)
+      const english = label === undefined ? undefined : isMostlyEnglish(label, targetLang)
       if (!label || english === undefined || (mode === 'only' && !english)) continue
       const target = english ? targetLang : 'English'
       void translateLabel($, ctx, labelCacheId(target, label), label, target)
@@ -906,25 +980,28 @@ async function translateWrittenContent(
 
 async function describeProviderLine($: EngineInterface, options: PluginOptions, p: ResolvedProvider): Promise<string> {
   const hasKey = Boolean(await resolveApiKey($, options, p))
-  const keyState = p.noKeyRequired ? '无需 Key' : hasKey ? 'Key 已配置' : '未配置 Key'
-  return `${p.name} [${p.format} · effort=${p.effort}] · ${p.model || '(未设模型)'} @ ${p.baseUrl} (${keyState})`
+  const keyState = p.noKeyRequired ? 'no key needed' : hasKey ? 'API key set' : 'no API key'
+  return `${p.name} [${p.format} · effort=${p.effort}] · ${p.model || '(no model)'} @ ${p.baseUrl} (${keyState})`
 }
 
 async function buildStatusText($: EngineInterface, ctx: RuntimeContext): Promise<string> {
   const isOn = await isEnabled($, ctx)
   const mode = await getMode($, ctx)
   const order = await getOrder($, ctx)
+  const lang = await getLanguage($, ctx)
+  const spec = resolveLanguageSpec(lang)
   const fmt = await getFormat($, ctx)
   const eff = await getEffort($, ctx)
+  const doThinking = await isTranslateThinkingEnabled($, ctx)
   const vis = await isVisionEnabled($, ctx)
   const pref = await read($, providerAtom)
   const chain = buildProviderChain(ctx.options, fmt, pref, eff)
   const lines = await Promise.all(chain.map(p => describeProviderLine($, ctx.options, p)))
-  const modeText = isOn ? `${MODE_LABEL[mode]}${mode === 'bilingual' ? ` (${order})` : ''}` : '已关闭'
-  const stats = `缓存: ${ctx.replyCache.size} 回复 / ${ctx.blockCache.size} 块 · 上下文窗口: ${ctx.recentTurns.length} 条`
-  const header = `cc-translate: ${modeText} | 协议: ${FORMAT_LABEL[fmt]} | 思考: ${eff} | 识图辅助: ${vis ? '开' : '关'} | ${languageOf(ctx.options)} ⇄ English`
-  if (lines.length === 1) return `${header}\n通道: ${lines[0]}\n${stats}`
-  return `${header}\n通道顺序:\n${lines.map((l, i) => `  ${i + 1}. ${l}`).join('\n')}\n${stats}`
+  const modeText = isOn ? `${MODE_LABEL[mode]}${mode === 'bilingual' ? ` (${order})` : ''}` : 'OFF / 已关闭'
+  const stats = `Cache / 缓存: ${ctx.replyCache.size} replies / ${ctx.blockCache.size} blocks · Context: ${ctx.recentTurns.length}`
+  const header = `cc-translate: ${modeText} | ${spec.nativeName} (${spec.name}) ⇄ English | Format: ${fmt} | Effort: ${eff} | Thinking: ${doThinking ? 'ON' : 'OFF'} | Vision: ${vis ? 'ON' : 'OFF'}`
+  if (lines.length === 1) return `${header}\nProvider: ${lines[0]}\n${stats}`
+  return `${header}\nProviders:\n${lines.map((l, i) => `  ${i + 1}. ${l}`).join('\n')}\n${stats}`
 }
 
 async function saveOption(
@@ -952,16 +1029,17 @@ async function applyPreset($: EngineInterface, ctx: RuntimeContext, presetName: 
   await saveOption($, ctx, 'apiFormat', p.format)
   await saveOption($, ctx, 'baseUrl', p.baseUrl)
   await saveOption($, ctx, 'model', p.model)
-  await $.ui.toast(`cc-translate: 已切换为预设 ${p.label}`)
+  await $.ui.toast(`cc-translate: Switched preset to ${p.label}`)
 }
 
 async function runConnectionTest($: EngineInterface, ctx: RuntimeContext): Promise<string> {
-  if (ctx.testStatus.running) return '测试正在进行中…'
-  ctx.testStatus = { running: true, message: '正在测试翻译接口连接…' }
+  if (ctx.testStatus.running) return 'Connection test already running…'
+  ctx.testStatus = { running: true, message: 'Testing translation API connection…' }
   $.ui.invalidate('ui.render')
   try {
     const started = await safeNow($)
-    const sampleEn = await completeRequest($, ctx, toEnglishPrompt(languageOf(ctx.options)), '你好，这是一个连接测试。')
+    const lang = await getLanguage($, ctx)
+    const sampleEn = await completeRequest($, ctx, toEnglishPrompt(lang), '你好，这是一个连接测试。')
     const finished = await safeNow($)
     const ms = started > 0 && finished >= started ? finished - started : 0
     const fmt = await getFormat($, ctx)
@@ -969,22 +1047,83 @@ async function runConnectionTest($: EngineInterface, ctx: RuntimeContext): Promi
     const eff = await getEffort($, ctx)
     const active = buildProviderChain(ctx.options, fmt, pref, eff)[0]
     const latency = ms > 0 ? ` (${ms}ms)` : ''
-    const msg = `连接成功${latency} · ${active?.name ?? 'custom'} [${active?.format ?? 'openai'} · effort=${eff}] · 示例译文: "${sampleEn.slice(0, 60)}"`
+    const msg = `Connected / 连接成功${latency} · ${active?.name ?? 'custom'} [${active?.format ?? 'openai'} · effort=${eff}] · "${sampleEn.slice(0, 60)}"`
     ctx.testStatus = { running: false, message: msg }
     $.ui.invalidate('ui.render')
     return msg
   } catch (err) {
-    const msg = `连接失败: ${describeError(err)}`
+    const msg = `Failed / 连接失败: ${describeError(err)}`
     ctx.testStatus = { running: false, message: msg }
     $.ui.invalidate('ui.render')
     return msg
   }
 }
 
-function wrapWithFooter(
+async function renderThinkingHeader(
+  $: EngineInterface,
+  ctx: RuntimeContext,
+  e: RenderInput<'AssistantMessage' | 'ToolUse'>,
+  thinkingRef: ThinkingRef | undefined,
+  lang: string,
+): Promise<RenderElement | undefined> {
+  if (!thinkingRef || !(await isTranslateThinkingEnabled($, ctx))) return undefined
+  const ui = $.ui.resolve(e)
+  if (!ui?.Box || !ui?.Button || !ui?.Text) return undefined
+  const { Box, Button, Text } = ui
+  const labels = uiLabelsFor(lang)
+  const record = await getSavedTranslation($, ctx, thinkingRef.id)
+  const hidden = Boolean((await $.state.get({ ...hideThinkingRef, id: thinkingRef.id })).value)
+
+  if (!record?.whole) {
+    return Box({
+      key: `cc-think-pending-${thinkingRef.id}`,
+      marginBottom: 1,
+      children: Text({ dimColor: true, children: labels.thinkingPending }),
+    })
+  }
+
+  return Box({
+    key: `cc-think-box-${thinkingRef.id}`,
+    flexDirection: 'column',
+    marginBottom: 1,
+    children: [
+      Box({
+        flexDirection: 'row',
+        gap: 2,
+        children: [
+          Text({ dimColor: true, bold: true, children: labels.thinkingHeader }),
+          Button({
+            key: `cc-think-toggle-${thinkingRef.id}`,
+            label: hidden ? labels.showThinking : labels.hideThinking,
+            plain: true,
+            hover: { bold: true },
+            onPress: () => {
+              void (async () => {
+                await $.state.set({ ...hideThinkingRef, id: thinkingRef.id }, !hidden)
+                $.ui.invalidate('ui.render')
+              })()
+            },
+            children: Text({ dimColor: true, underline: true, children: hidden ? labels.showThinking : labels.hideThinking }),
+          }),
+        ],
+      }),
+      ...(!hidden
+        ? [
+            Box({
+              marginLeft: 2,
+              children: Text({ dimColor: true, children: record.whole }),
+            }),
+          ]
+        : []),
+    ],
+  })
+}
+
+function wrapWithHeaderAndFooter(
   $: EngineInterface,
   e: RenderInput<'UserMessage' | 'AssistantMessage'>,
   drawing: RenderElement,
+  header: RenderElement | undefined,
   toggleKey: string,
   toggleLabel: string | undefined,
   onToggle: (() => Promise<void>) | undefined,
@@ -993,33 +1132,41 @@ function wrapWithFooter(
   const ui = $.ui.resolve(e)
   if (!ui?.Box || !ui?.Button || !ui?.Text) return drawing
   const { Box, Button, Text } = ui
+  const hasFooter = Boolean((toggleLabel && onToggle) || statusText)
+  if (!header && !hasFooter) return drawing
+
   return Box({
     flexDirection: 'column',
     children: [
+      ...(header ? [header] : []),
       drawing,
-      Box({
-        key: `cc-toggle-row-${toggleKey}`,
-        marginLeft: 2,
-        flexDirection: 'row',
-        gap: 2,
-        children: [
-          ...(toggleLabel && onToggle
-            ? [
-                Button({
-                  key: `cc-toggle-btn-${toggleKey}`,
-                  label: toggleLabel,
-                  plain: true,
-                  hover: { bold: true },
-                  onPress: () => {
-                    void onToggle()
-                  },
-                  children: Text({ dimColor: true, underline: true, children: toggleLabel }),
-                }),
-              ]
-            : []),
-          ...(statusText ? [Text({ dimColor: true, children: statusText })] : []),
-        ],
-      }),
+      ...(hasFooter
+        ? [
+            Box({
+              key: `cc-toggle-row-${toggleKey}`,
+              marginLeft: 2,
+              flexDirection: 'row',
+              gap: 2,
+              children: [
+                ...(toggleLabel && onToggle
+                  ? [
+                      Button({
+                        key: `cc-toggle-btn-${toggleKey}`,
+                        label: toggleLabel,
+                        plain: true,
+                        hover: { bold: true },
+                        onPress: () => {
+                          void onToggle()
+                        },
+                        children: Text({ dimColor: true, underline: true, children: toggleLabel }),
+                      }),
+                    ]
+                  : []),
+                ...(statusText ? [Text({ dimColor: true, children: statusText })] : []),
+              ],
+            }),
+          ]
+        : []),
     ],
   })
 }
@@ -1027,11 +1174,11 @@ function wrapWithFooter(
 async function openSettingsPane($: EngineInterface): Promise<void> {
   await $.ui.open({
     id: SETTINGS_PANE_ID,
-    title: 'CC Translate 中英无感翻译设置',
+    title: 'CC Translate — Multilingual Settings / 多语言翻译设置',
     focus: true,
     closeOnEscape: true,
-    rows: 29,
-    columns: 76,
+    rows: 31,
+    columns: 78,
   })
 }
 
@@ -1056,6 +1203,11 @@ export const register: Register = (on, configuredOptions) => {
       await update($, orderAtom, () => savedOrder as BilingualOrder)
     }
 
+    const savedLang = await $.store.get('language')
+    if (typeof savedLang === 'string' && savedLang.trim()) {
+      await update($, languageAtom, () => savedLang.trim())
+    }
+
     const savedFormat = await $.store.get('apiFormat')
     if (FORMATS.includes(savedFormat as ApiFormat)) {
       await update($, formatAtom, () => savedFormat as ApiFormat)
@@ -1064,6 +1216,11 @@ export const register: Register = (on, configuredOptions) => {
     const savedEffort = await $.store.get('thinkingEffort')
     if (EFFORTS.includes(savedEffort as ThinkingEffort)) {
       await update($, effortAtom, () => savedEffort as ThinkingEffort)
+    }
+
+    const savedThinking = await $.store.get('translateThinking')
+    if (typeof savedThinking === 'boolean') {
+      await update($, thinkingAtom, () => (savedThinking ? 'on' : 'off'))
     }
 
     const savedVision = await $.store.get('visionContext')
@@ -1083,8 +1240,8 @@ export const register: Register = (on, configuredOptions) => {
 
     await $.command.register({
       name: 'translate',
-      description: '中英无感翻译控制: /translate on|off|only|bilingual|format|effort|vision|provider|settings|test|status',
-      argumentHint: 'on | off | only | bilingual | format | effort | vision | provider | settings | test | status',
+      description: 'Multilingual translation: /translate on|off|only|bilingual|lang|thinking|format|effort|vision|provider|settings|test|status',
+      argumentHint: 'on | off | only | bilingual | lang <code> | thinking on|off | format | effort | settings | test | status',
       immediate: true,
     })
     return next(e)
@@ -1096,16 +1253,17 @@ export const register: Register = (on, configuredOptions) => {
   })
 
   on('classic.SessionStart', async ($, e, next) => {
-    // On /clear or new session start, reset sliding context & cancel stale timers; on /compact keep context
     clearSessionTransient(ctx, e.source !== 'compact')
     $.ui.invalidate('ui.render')
     return next(e)
   }).catch(($, e, next) => next(e))
 
   on('command.run', { command: 'translate' }, async ($, e) => {
-    const raw = e.args.trim().toLowerCase()
-    const [cmd = '', ...rest] = raw.split(/\s+/)
+    const raw = e.args.trim()
+    const lower = raw.toLowerCase()
+    const [cmd = '', ...rest] = lower.split(/\s+/)
     const arg = rest.join(' ').trim()
+    const rawArg = raw.slice(cmd.length).trim()
 
     if (cmd === 'on') {
       await update($, enabledAtom, () => 'on')
@@ -1133,18 +1291,39 @@ export const register: Register = (on, configuredOptions) => {
       $.ui.invalidate('ui.render')
       return { text: await buildStatusText($, ctx) }
     }
+    if (cmd === 'lang' || cmd === 'language') {
+      if (!rawArg) {
+        const list = SUPPORTED_LANGUAGES.map(l => `${l.code} (${l.nativeName} / ${l.name})`).join('\n  ')
+        return { text: `Supported languages / 支持的语言:\n  ${list}\n\nUsage: /translate lang ja` }
+      }
+      const spec = resolveLanguageSpec(rawArg)
+      await update($, languageAtom, () => spec.name)
+      await $.store.set('language', spec.name)
+      await saveOption($, ctx, 'language', spec.name)
+      return { text: await buildStatusText($, ctx) }
+    }
+    if (cmd === 'thinking' || cmd === 'thought') {
+      if (arg === 'on' || arg === 'off') {
+        const val = arg === 'on'
+        await update($, thinkingAtom, () => (val ? 'on' : 'off'))
+        await $.store.set('translateThinking', val)
+        await saveOption($, ctx, 'translateThinking', val)
+        return { text: await buildStatusText($, ctx) }
+      }
+      return { text: 'Usage / 用法: /translate thinking on | off' }
+    }
     if (cmd === 'format') {
       if (!FORMATS.includes(arg as ApiFormat)) {
-        return { text: '请指定有效格式: /translate format auto | openai | anthropic' }
+        return { text: 'Usage / 用法: /translate format auto | openai | anthropic' }
       }
       await update($, formatAtom, () => arg as ApiFormat)
       await $.store.set('apiFormat', arg)
       await saveOption($, ctx, 'apiFormat', arg)
       return { text: await buildStatusText($, ctx) }
     }
-    if (cmd === 'effort' || cmd === 'thinking') {
+    if (cmd === 'effort') {
       if (!EFFORTS.includes(arg as ThinkingEffort)) {
-        return { text: `请指定有效思考等级: /translate effort ${EFFORTS.join(' | ')}` }
+        return { text: `Usage / 用法: /translate effort ${EFFORTS.join(' | ')}` }
       }
       await update($, effortAtom, () => arg as ThinkingEffort)
       await $.store.set('thinkingEffort', arg)
@@ -1157,15 +1336,15 @@ export const register: Register = (on, configuredOptions) => {
         await update($, visionAtom, () => (val ? 'on' : 'off'))
         await $.store.set('visionContext', val)
         await saveOption($, ctx, 'visionContext', val)
-        return { text: `cc-translate: 识图上下文辅助翻译已${val ? '开启' : '关闭'}` }
+        return { text: `cc-translate: Vision context ${val ? 'ON / 已开启' : 'OFF / 已关闭'}` }
       }
-      return { text: '用法: /translate vision on | off' }
+      return { text: 'Usage / 用法: /translate vision on | off' }
     }
     if (cmd === 'provider' || cmd === 'providers') {
       if (arg) {
         const picked = arg === 'default' ? '' : arg
         if (picked && !PRESETS[picked]) {
-          return { text: `未知预设 "${picked}"，可选: ${PRESET_NAMES.join(', ')} 或 default` }
+          return { text: `Unknown preset "${picked}". Available: ${PRESET_NAMES.join(', ')} or default` }
         }
         await update($, providerAtom, () => picked)
         await $.store.set('provider', picked)
@@ -1179,9 +1358,9 @@ export const register: Register = (on, configuredOptions) => {
         await update($, showBarAtom, () => (show ? 'on' : 'off'))
         await $.store.set('showBar', show)
         $.ui.invalidate('ui.render')
-        return { text: `cc-translate: 快捷状态栏已${show ? '开启' : '隐藏'}` }
+        return { text: `cc-translate: Status bar ${show ? 'shown / 已开启' : 'hidden / 已隐藏'}` }
       }
-      return { text: '用法: /translate bar on | off' }
+      return { text: 'Usage / 用法: /translate bar on | off' }
     }
     if (cmd === 'settings' || cmd === 'config') {
       await openSettingsPane($)
@@ -1199,44 +1378,46 @@ export const register: Register = (on, configuredOptions) => {
 
   // Translate /btw quick questions
   on('command.run', { command: 'btw' }, async ($, e, next) => {
-    if (!(await isEnabled($, ctx)) || !e.args.trim() || isMostlyEnglish(e.args) !== false) {
+    const lang = await getLanguage($, ctx)
+    if (!(await isEnabled($, ctx)) || !e.args.trim() || isMostlyEnglish(e.args, lang) !== false) {
       return next(e)
     }
     try {
       const english = await translateOutgoingPrompt($, ctx, e.args)
       return next({ ...e, args: english })
     } catch (err) {
-      await $.ui.toast(`cc-translate: /btw 翻译失败，已原样发送 (${describeError(err)})`)
+      await $.ui.toast(`cc-translate: /btw translation failed, sent as typed (${describeError(err)})`)
       return next(e)
     }
   }).catch(($, e, next) => next(e))
 
-  // Outgoing Prompt Translation (Chinese -> English, code blocks stripped out & restored verbatim)
+  // Outgoing Prompt Translation (Native -> English)
   on('prompt.submit', async ($, e, next) => {
+    const lang = await getLanguage($, ctx)
     if (
       e.command ||
       e.isMeta ||
       !(await isEnabled($, ctx)) ||
       isSlashOrShell(e.text) ||
-      isMostlyEnglish(e.text) !== false
+      isMostlyEnglish(e.text, lang) !== false
     ) {
       return next(e)
     }
 
-    // Defer prompts referencing pasted image(s) to session.append where base64 image blocks exist
     if ((await isVisionEnabled($, ctx)) && hasImagePlaceholder(e.text)) {
       return next(e)
     }
 
+    const labels = uiLabelsFor(lang)
     ctx.translatingInput = true
-    $.ui.status('正在将中文提示词翻译为英文发送给 Claude…')
+    $.ui.status(labels.translatingPrompt)
     $.ui.invalidate('ui.render')
     let english: string
     try {
       english = await translateOutgoingPrompt($, ctx, e.text)
     } catch (err) {
       const reason = describeError(err)
-      await $.ui.toast(`cc-translate: 提示词翻译失败，已按原中文发送 (${reason})`)
+      await $.ui.toast(`cc-translate: Prompt translation failed, sent as typed (${reason})`)
       ctx.failedPrompts.set(hash(e.text.trim()), reason)
       return next(e)
     } finally {
@@ -1258,7 +1439,8 @@ export const register: Register = (on, configuredOptions) => {
       .map(block => block.text as string)
       .join('\n\n')
 
-    if (!typedText.trim() || isSlashOrShell(typedText) || isMostlyEnglish(typedText) !== false) {
+    const lang = await getLanguage($, ctx)
+    if (!typedText.trim() || isSlashOrShell(typedText) || isMostlyEnglish(typedText, lang) !== false) {
       return next(e)
     }
 
@@ -1268,11 +1450,12 @@ export const register: Register = (on, configuredOptions) => {
 
     const images = (await isVisionEnabled($, ctx)) ? extractImagesFromContent(content) : []
     const hasImages = images.length > 0
+    const labels = uiLabelsFor(lang)
 
     let english: string | undefined
     if (reason === undefined) {
       ctx.translatingInput = true
-      $.ui.status(hasImages ? '正在结合图片上下文将提示词翻译为英文…' : '正在将中文提示词翻译为英文发送给 Claude…')
+      $.ui.status(hasImages ? labels.translatingVisionPrompt : labels.translatingPrompt)
       $.ui.invalidate('ui.render')
       try {
         english = await translateOutgoingPrompt($, ctx, typedText, hasImages ? images : undefined)
@@ -1290,7 +1473,7 @@ export const register: Register = (on, configuredOptions) => {
       await $.session.append({
         message: {
           type: 'system',
-          content: [{ type: 'text', text: `cc-translate: 本条提示词未翻译，已按原文发送给 Claude（原因：${reason}）` }],
+          content: [{ type: 'text', text: `cc-translate: Prompt reached Claude untranslated (${reason})` }],
         },
       })
       return stored
@@ -1307,7 +1490,7 @@ export const register: Register = (on, configuredOptions) => {
     return next({ ...e, message: { ...e.message, content: rewritten } })
   }).catch(($, e, next) => next(e))
 
-  // Proactively translate Claude's response as soon as it is written to the session
+  // Observe Claude's response (text, thinking, tool_use) without mutating signed thinking blocks
   on('session.append', { door: 'response' }, async ($, e, next) => {
     const stored = await next(e)
     if (!e.agentId) {
@@ -1316,17 +1499,18 @@ export const register: Register = (on, configuredOptions) => {
     return stored
   }).catch(($, e, next) => next(e))
 
-  // Interactive AskUserQuestion: translate user's Chinese answers back to English
+  // Interactive AskUserQuestion: translate user's native-language answers back to English
   on('tool.call', { tool: 'AskUserQuestion' }, async ($, e, next) => {
     const result = await next(e)
     if (!(await isEnabled($, ctx)) || result.deny || result.isError || !result.result) return result
     const output = result.result as AskQuestionResult
     if (!output.answers || typeof output.answers !== 'object') return result
 
+    const lang = await getLanguage($, ctx)
     const translatedAnswers: Record<string, string> = { ...output.answers }
     let changed = false
     for (const [qKey, ansVal] of Object.entries(output.answers)) {
-      if (typeof ansVal === 'string' && ansVal.trim() && isMostlyEnglish(ansVal) === false) {
+      if (typeof ansVal === 'string' && ansVal.trim() && isMostlyEnglish(ansVal, lang) === false) {
         try {
           translatedAnswers[qKey] = await translateOutgoingPrompt($, ctx, ansVal)
           changed = true
@@ -1389,6 +1573,8 @@ export const register: Register = (on, configuredOptions) => {
   on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
     if (!(await isEnabled($, ctx))) return next(e)
     const mode = await getMode($, ctx)
+    const lang = await getLanguage($, ctx)
+    const labels = uiLabelsFor(lang)
     const id = hash(e.props.text.trim())
     const [original, english] = await Promise.all([
       getSavedPromptText($, ctx, 'original', id),
@@ -1407,12 +1593,13 @@ export const register: Register = (on, configuredOptions) => {
     const drawing = await next({ ...e, props: { ...e.props, text: shown } })
     if (mode !== 'only') return drawing
 
-    return wrapWithFooter(
+    return wrapWithHeaderAndFooter(
       $,
       e,
       drawing,
+      undefined,
       toggleId,
-      forceEnglish ? '显示我的中文' : '查看发送的英文',
+      forceEnglish ? labels.showMyOriginal : labels.viewSentEnglish,
       async () => {
         await $.state.set({ ...showOriginalRef, id: toggleId }, !forceEnglish)
         $.ui.invalidate('ui.render')
@@ -1423,12 +1610,16 @@ export const register: Register = (on, configuredOptions) => {
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     if (!(await isEnabled($, ctx))) return next(e)
     const mode = await getMode($, ctx)
+    const lang = await getLanguage($, ctx)
+    const labels = uiLabelsFor(lang)
     const source = e.props.text
-    const english = isMostlyEnglish(source)
+    const english = isMostlyEnglish(source, lang)
     if (english === undefined || (mode === 'only' && !english)) return next(e)
 
-    const target = english ? languageOf(ctx.options) : 'English'
+    const target = english ? lang : 'English'
     const id = replyCacheId(target, source)
+    const thinkingRef = ctx.replyThinkingMap.get(id)
+    const thinkingHeader = await renderThinkingHeader($, ctx, e, thinkingRef, lang)
     const record = await getSavedTranslation($, ctx, id)
 
     if (record) {
@@ -1436,20 +1627,24 @@ export const register: Register = (on, configuredOptions) => {
       const forceOriginal = Boolean((await $.state.get({ ...showOriginalRef, id: toggleId })).value)
       const renderedText = layoutReply(source, record, mode, await getOrder($, ctx), english, forceOriginal)
       const drawing = await next({ ...e, props: { ...e.props, text: renderedText } })
-      if (mode !== 'only') return drawing
 
       const statusText = record.partial
-        ? `正在翻译长回复 (${record.doneBlocks ?? 0}/${record.totalBlocks ?? 0} 段)…`
+        ? labels.progressLong(record.doneBlocks ?? 0, record.totalBlocks ?? 0)
         : typeof record.ms === 'number' && record.ms > 0
           ? `(${(record.ms / 1000).toFixed(1)}s)`
           : undefined
 
-      return wrapWithFooter(
+      if (mode !== 'only') {
+        return wrapWithHeaderAndFooter($, e, drawing, thinkingHeader, toggleId, undefined, undefined, undefined)
+      }
+
+      return wrapWithHeaderAndFooter(
         $,
         e,
         drawing,
+        thinkingHeader,
         toggleId,
-        forceOriginal ? '显示中文译文' : '查看英文原文',
+        forceOriginal ? labels.showTranslated : labels.viewOriginalEnglish,
         async () => {
           await $.state.set({ ...showOriginalRef, id: toggleId }, !forceOriginal)
           $.ui.invalidate('ui.render')
@@ -1458,14 +1653,13 @@ export const register: Register = (on, configuredOptions) => {
       )
     }
 
-    // Off-screen historical scrollback: do not trigger API storms until scrolled into view
-    // (newly generated replies are already proactively translated via session.append { door: 'response' })
     if (e.props.onScreen === null) {
-      return next(e)
+      const drawing = await next(e)
+      return thinkingHeader
+        ? wrapWithHeaderAndFooter($, e, drawing, thinkingHeader, `offscreen:${id}`, undefined, undefined)
+        : drawing
     }
 
-    // Streaming optimization: pre-translate finalized earlier paragraphs while tail is still streaming,
-    // AND render any already-translated blocks immediately!
     const allBlocks = splitBlocks(source)
     const proseBlocks = allBlocks.filter(needsTranslation).map(b => b.text)
     if (proseBlocks.length >= 2) {
@@ -1483,35 +1677,51 @@ export const register: Register = (on, configuredOptions) => {
         const slot = `${e.requestId ?? ''}:${source.slice(0, 48)}`
         scheduleDebounced($, ctx, slot, source, () => translateReply($, ctx, id, source, target))
         const drawing = await next({ ...e, props: { ...e.props, text: renderedPartial } })
-        if (mode !== 'only') return drawing
-        return wrapWithFooter(
+        return wrapWithHeaderAndFooter(
           $,
           e,
           drawing,
+          thinkingHeader,
           `partial:${id}`,
           undefined,
           undefined,
-          `正在实时翻译 (${readyCount}/${proseBlocks.length} 段)…`,
+          mode === 'only' ? labels.progressLive(readyCount, proseBlocks.length) : undefined,
         )
       }
     }
 
     const slot = `${e.requestId ?? ''}:${source.slice(0, 48)}`
     scheduleDebounced($, ctx, slot, source, () => translateReply($, ctx, id, source, target))
-    return next(e)
+    const drawing = await next(e)
+    return thinkingHeader
+      ? wrapWithHeaderAndFooter($, e, drawing, thinkingHeader, `pending:${id}`, undefined, undefined)
+      : drawing
   })
 
-  // Tool Step Labels
+  // Tool Step Labels (also displays thinking translation if a thinking block directly preceded a tool call)
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
     if (!(await isEnabled($, ctx))) return next(e)
+    const lang = await getLanguage($, ctx)
+    const thinkingRef = ctx.toolThinkingMap.get(e.props.tool_use_id)
+    const thinkingHeader = await renderThinkingHeader($, ctx, e, thinkingRef, lang)
+
     const label = labelOf(e.props.tool, e.props.input)
-    if (!label) return next(e)
-    const mode = await getMode($, ctx)
-    const slot = `label:${e.props.tool_use_id}`
-    const shown = await renderStepLabel($, ctx, mode, slot, label)
-    if (!shown) return next(e)
-    const input = { ...(e.props.input as Record<string, unknown>), [labelFieldOf(e.props.tool)]: shown }
-    return next({ ...e, props: { ...e.props, input } })
+    let nextEvent = e
+    if (label) {
+      const mode = await getMode($, ctx)
+      const slot = `label:${e.props.tool_use_id}`
+      const shown = await renderStepLabel($, ctx, mode, slot, label)
+      if (shown) {
+        const input = { ...(e.props.input as Record<string, unknown>), [labelFieldOf(e.props.tool)]: shown }
+        nextEvent = { ...e, props: { ...e.props, input } }
+      }
+    }
+
+    const drawing = await next(nextEvent)
+    if (!thinkingHeader) return drawing
+    const ui = $.ui.resolve(e)
+    if (!ui?.Box) return drawing
+    return ui.Box({ flexDirection: 'column', children: [thinkingHeader, drawing] })
   })
 
   on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
@@ -1547,8 +1757,12 @@ export const register: Register = (on, configuredOptions) => {
 
     const isOn = await isEnabled($, ctx)
     const mode = await getMode($, ctx)
+    const lang = await getLanguage($, ctx)
+    const spec = resolveLanguageSpec(lang)
+    const labels = uiLabelsFor(lang)
     const fmt = await getFormat($, ctx)
     const eff = await getEffort($, ctx)
+    const doThinking = await isTranslateThinkingEnabled($, ctx)
     const pref = await read($, providerAtom)
     const active = buildProviderChain(ctx.options, fmt, pref, eff)[0]
     const hasKey = active ? Boolean(await resolveApiKey($, ctx.options, active)) : false
@@ -1575,8 +1789,8 @@ export const register: Register = (on, configuredOptions) => {
           flexWrap: 'wrap',
           columnGap: 2,
           children: [
-            Text({ dimColor: true, children: '中⇄EN' }),
-            chip('toggle', isOn ? '● 开启' : '○ 关闭', isOn ? 'success' : 'warning', () => {
+            Text({ dimColor: true, children: spec.shortTag }),
+            chip('toggle', isOn ? labels.onChip : labels.offChip, isOn ? 'success' : 'warning', () => {
               void (async () => {
                 const nextVal = !isOn
                 await update($, enabledAtom, () => (nextVal ? 'on' : 'off'))
@@ -1586,7 +1800,7 @@ export const register: Register = (on, configuredOptions) => {
             }),
             ...(isOn
               ? [
-                  chip('mode', mode === 'only' ? '仅中文' : '双语对照', 'briefLabelYou', () => {
+                  chip('mode', mode === 'only' ? labels.onlyMode : labels.bilingualMode, 'briefLabelYou', () => {
                     void (async () => {
                       const nextMode: DisplayMode = mode === 'only' ? 'bilingual' : 'only'
                       await update($, modeAtom, () => nextMode)
@@ -1596,13 +1810,13 @@ export const register: Register = (on, configuredOptions) => {
                   }),
                 ]
               : []),
-            chip('settings', '设置', 'briefLabelYou', () => {
+            chip('settings', labels.settingsChip, 'briefLabelYou', () => {
               void openSettingsPane($)
             }),
-            ...(ctx.translatingInput ? [Text({ color: 'warning', children: '正在翻译提示词…' })] : []),
+            ...(ctx.translatingInput ? [Text({ color: 'warning', children: labels.translatingPrompt })] : []),
             Text({
               dimColor: true,
-              children: `${active?.model || '未设模型'} (${active?.format ?? 'openai'} · ${eff})${!hasKey && !active?.noKeyRequired ? ' · 未配 Key' : ''}`,
+              children: `${active?.model || '(no model)'} (${active?.format ?? 'openai'} · ${eff}${doThinking ? ' · ∴' : ''})${!hasKey && !active?.noKeyRequired ? ' · no key' : ''}`,
             }),
           ],
         }),
@@ -1620,8 +1834,10 @@ export const register: Register = (on, configuredOptions) => {
 
     const isOn = await isEnabled($, ctx)
     const mode = await getMode($, ctx)
+    const lang = await getLanguage($, ctx)
     const fmt = await getFormat($, ctx)
     const eff = await getEffort($, ctx)
+    const doThinking = await isTranslateThinkingEnabled($, ctx)
     const vis = await isVisionEnabled($, ctx)
     const pref = await read($, providerAtom)
     const showBar = await isBarVisible($, ctx)
@@ -1639,7 +1855,7 @@ export const register: Register = (on, configuredOptions) => {
           children: [
             Button({
               key: 'cc-set-enabled',
-              label: isOn ? '翻译总开关: 已开启' : '翻译总开关: 已关闭',
+              label: isOn ? 'Translation: ON / 已开启' : 'Translation: OFF / 已关闭',
               onPress: async () => {
                 const nextVal = !isOn
                 await update($, enabledAtom, () => (nextVal ? 'on' : 'off'))
@@ -1649,7 +1865,7 @@ export const register: Register = (on, configuredOptions) => {
             }),
             Button({
               key: 'cc-set-mode',
-              label: `显示模式: ${MODE_LABEL[mode]}`,
+              label: `Mode: ${MODE_LABEL[mode]}`,
               onPress: async () => {
                 const nextMode: DisplayMode = mode === 'only' ? 'bilingual' : 'only'
                 await update($, modeAtom, () => nextMode)
@@ -1658,8 +1874,18 @@ export const register: Register = (on, configuredOptions) => {
               },
             }),
             Button({
+              key: 'cc-set-thinking',
+              label: `Thinking 思考翻译: ${doThinking ? 'ON / 开' : 'OFF / 关'}`,
+              onPress: async () => {
+                const nextVal = !doThinking
+                await update($, thinkingAtom, () => (nextVal ? 'on' : 'off'))
+                await $.store.set('translateThinking', nextVal)
+                await saveOption($, ctx, 'translateThinking', nextVal)
+              },
+            }),
+            Button({
               key: 'cc-set-vision',
-              label: `识图辅助: ${vis ? '开启' : '关闭'}`,
+              label: `Vision 识图辅助: ${vis ? 'ON / 开' : 'OFF / 关'}`,
               onPress: async () => {
                 const nextVis = !vis
                 await update($, visionAtom, () => (nextVis ? 'on' : 'off'))
@@ -1669,7 +1895,7 @@ export const register: Register = (on, configuredOptions) => {
             }),
             Button({
               key: 'cc-set-bar',
-              label: `快捷栏: ${showBar ? '显示' : '隐藏'}`,
+              label: `Status Bar 快捷栏: ${showBar ? 'Show / 显示' : 'Hide / 隐藏'}`,
               onPress: async () => {
                 const nextBar = !showBar
                 await update($, showBarAtom, () => (nextBar ? 'on' : 'off'))
@@ -1682,7 +1908,27 @@ export const register: Register = (on, configuredOptions) => {
         Box({
           flexDirection: 'column',
           children: [
-            Text({ bold: true, children: '1 · 一键切换主流预设' }),
+            Text({ bold: true, children: '1 · Target Language / 目标语言 (16+ Languages ⇄ English)' }),
+            Select({
+              key: 'cc-set-lang',
+              label: 'Language / 语言',
+              value: lang,
+              options: SUPPORTED_LANGUAGES.map(l => ({
+                value: l.name,
+                label: `${l.nativeName} — ${l.name} (${l.code})`,
+              })),
+              onSelect: async v => {
+                await update($, languageAtom, () => v)
+                await $.store.set('language', v)
+                await saveOption($, ctx, 'language', v)
+              },
+            }),
+          ],
+        }),
+        Box({
+          flexDirection: 'column',
+          children: [
+            Text({ bold: true, children: '2 · Quick Presets / 一键切换主流预设' }),
             Box({
               flexDirection: 'row',
               flexWrap: 'wrap',
@@ -1691,10 +1937,10 @@ export const register: Register = (on, configuredOptions) => {
                 Button({ key: 'cc-p-ds', label: 'DeepSeek (OpenAI)', onPress: () => applyPreset($, ctx, 'deepseek') }),
                 Button({ key: 'cc-p-dsa', label: 'DeepSeek (Anthropic)', onPress: () => applyPreset($, ctx, 'deepseek-anthropic') }),
                 Button({ key: 'cc-p-ant', label: 'Anthropic', onPress: () => applyPreset($, ctx, 'anthropic') }),
-                Button({ key: 'cc-p-zp', label: '智谱 GLM', onPress: () => applyPreset($, ctx, 'zhipu') }),
-                Button({ key: 'cc-p-qw', label: '通义 Qwen', onPress: () => applyPreset($, ctx, 'qwen') }),
+                Button({ key: 'cc-p-zp', label: 'Zhipu GLM', onPress: () => applyPreset($, ctx, 'zhipu') }),
+                Button({ key: 'cc-p-qw', label: 'Qwen', onPress: () => applyPreset($, ctx, 'qwen') }),
                 Button({ key: 'cc-p-oa', label: 'OpenAI', onPress: () => applyPreset($, ctx, 'openai') }),
-                Button({ key: 'cc-p-ol', label: 'Ollama 本地', onPress: () => applyPreset($, ctx, 'ollama') }),
+                Button({ key: 'cc-p-ol', label: 'Ollama (Local)', onPress: () => applyPreset($, ctx, 'ollama') }),
               ],
             }),
           ],
@@ -1702,10 +1948,10 @@ export const register: Register = (on, configuredOptions) => {
         Box({
           flexDirection: 'column',
           children: [
-            Text({ bold: true, children: '2 · 接口协议、思考等级与地址（兼容 OpenAI 与 Anthropic）' }),
+            Text({ bold: true, children: '3 · Protocol, Effort & Endpoint / 接口协议与地址 (OpenAI & Anthropic)' }),
             Select({
               key: 'cc-set-format',
-              label: '接口协议格式',
+              label: 'Protocol / 协议',
               value: fmt,
               options: FORMATS.map(v => ({ value: v, label: FORMAT_LABEL[v] })),
               onSelect: async v => {
@@ -1717,7 +1963,7 @@ export const register: Register = (on, configuredOptions) => {
             }),
             Select({
               key: 'cc-set-effort',
-              label: '思考等级 (Effort)',
+              label: 'Effort / 思考等级',
               value: eff,
               options: EFFORTS.map(v => ({ value: v, label: EFFORT_LABEL[v] })),
               onSelect: async v => {
@@ -1731,48 +1977,48 @@ export const register: Register = (on, configuredOptions) => {
               key: 'cc-set-baseurl',
               label: 'Base URL',
               value: cleanText(ctx.options.baseUrl) || 'https://api.deepseek.com',
-              submitLabel: '保存',
-              placeholder: 'https://api.deepseek.com 或 https://api.anthropic.com',
+              submitLabel: 'Save',
+              placeholder: 'https://api.deepseek.com or https://api.anthropic.com',
               onSubmit: async val => {
                 await saveOption($, ctx, 'baseUrl', val.trim())
-                await $.ui.toast('cc-translate: Base URL 已保存')
+                await $.ui.toast('cc-translate: Base URL saved')
               },
             }),
             Input({
               key: 'cc-set-model',
-              label: '模型 ID',
+              label: 'Model ID',
               value: cleanText(ctx.options.model) || active?.model || '',
-              submitLabel: '保存',
-              placeholder: 'deepseek-v4.1-flash / deepseek-flash / claude-haiku-4-5',
+              submitLabel: 'Save',
+              placeholder: 'deepseek-flash / claude-haiku-4-5 / gpt-4o-mini',
               onSubmit: async val => {
                 await saveOption($, ctx, 'model', val.trim())
-                await $.ui.toast('cc-translate: 模型 ID 已保存')
+                await $.ui.toast('cc-translate: Model ID saved')
               },
             }),
             Input({
               key: 'cc-set-apikey',
               label: 'API Key',
               value: '',
-              submitLabel: '保存',
-              placeholder: hasKey ? '已配置（输入新 Key 可覆盖）' : '未配置（可直接粘贴，或设环境变量 DEEPSEEK_API_KEY）',
+              submitLabel: 'Save',
+              placeholder: hasKey ? 'Configured (enter a new key to replace)' : 'Not set (paste key or set DEEPSEEK_API_KEY)',
               onSubmit: async val => {
                 const saved = await saveSensitiveApiKey($, val)
                 if (saved) {
                   ctx.options.apiKey = saved
                   $.ui.invalidate('ui.render')
-                  await $.ui.toast('cc-translate: API Key 已安全保存')
+                  await $.ui.toast('cc-translate: API Key saved')
                 }
               },
             }),
             Input({
               key: 'cc-set-fallback',
-              label: '备用通道',
+              label: 'Fallbacks',
               value: cleanText(ctx.options.fallback),
-              submitLabel: '保存',
-              placeholder: '可选，逗号分隔，例如: zhipu, anthropic, ollama',
+              submitLabel: 'Save',
+              placeholder: 'Optional comma-separated presets, e.g. zhipu, anthropic, ollama',
               onSubmit: async val => {
                 await saveOption($, ctx, 'fallback', val.trim())
-                await $.ui.toast('cc-translate: 备用通道已保存')
+                await $.ui.toast('cc-translate: Fallback providers saved')
               },
             }),
           ],
@@ -1783,7 +2029,7 @@ export const register: Register = (on, configuredOptions) => {
           children: [
             Button({
               key: 'cc-set-test',
-              label: ctx.testStatus.running ? '正在测试…' : '测试连接',
+              label: ctx.testStatus.running ? 'Testing…' : 'Test Connection / 测试连接',
               onPress: async () => {
                 const res = await runConnectionTest($, ctx)
                 await $.ui.toast(`cc-translate: ${res}`)
@@ -1791,7 +2037,7 @@ export const register: Register = (on, configuredOptions) => {
             }),
             Button({
               key: 'cc-set-close',
-              label: '关闭设置',
+              label: 'Close / 关闭',
               onPress: () => $.ui.close({ id: SETTINGS_PANE_ID }),
             }),
           ],

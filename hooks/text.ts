@@ -1,4 +1,5 @@
 import type { BilingualOrder, DisplayMode, TranslationRecord } from '../types'
+import { LATIN_LANG_STOPWORDS, resolveLanguageSpec } from './languages'
 
 // cyrb53: fast deterministic 53-bit hash encoded in base36
 export function hash(value: string): string {
@@ -16,14 +17,15 @@ export function hash(value: string): string {
 
 const LATIN_WORDS = /\p{Script=Latin}{2,}/gu
 const NON_LATIN_LETTERS = /(?!\p{Script=Latin})\p{L}/gu
-const HAN_CHARS = /\p{Script=Han}/gu
+const NON_ASCII_LATIN = /[\u00C0-\u024F\u1E00-\u1EFF]/gu
+const CJK_OR_NON_LATIN_STRONG = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Thai}\p{Script=Devanagari}]/gu
 
 const COMMON_ENGLISH_WORDS = new Set(
   (
     'the a an and or of to in on for with is are was were be been it its this that these those you your we our ' +
     'i my me as at by from not no can will would should do does did has have had if so but then than there here ' +
     'which what when where how all any some into about out up now just also only more most each both file files ' +
-    'code fix add check run test build error update change create delete read write'
+    'code fix add check run test build error update change create delete read write please help explain why'
   ).split(' '),
 )
 
@@ -39,35 +41,49 @@ export function stripCode(value: string): string {
 
 /**
  * Determine whether the natural-language prose (excluding code/paths/URLs) is mostly English.
+ * Supports non-Latin scripts (Chinese, Japanese, Korean, Russian, Arabic, Thai, Hindi) AND
+ * Latin-script languages (Spanish, French, German, Portuguese, Italian, Vietnamese, Indonesian, Turkish).
+ *
  * Returns:
  * - `true`: mostly English prose
- * - `false`: mostly non-English (e.g. Chinese) prose
+ * - `false`: mostly non-English prose
  * - `undefined`: no natural-language prose (pure code, symbols, numbers, paths, or empty)
  */
-export function isMostlyEnglish(value: string): boolean | undefined {
+export function isMostlyEnglish(value: string, targetLanguage = 'Simplified Chinese'): boolean | undefined {
   const prose = stripCode(value)
   const words = prose.match(LATIN_WORDS) ?? []
   const nonLatin = prose.match(NON_LATIN_LETTERS)?.length ?? 0
-  const han = prose.match(HAN_CHARS)?.length ?? 0
+  const strongNonLatin = prose.match(CJK_OR_NON_LATIN_STRONG)?.length ?? 0
 
   if (words.length === 0 && nonLatin === 0) return undefined
 
-  // Any substantial Chinese in a user prompt (e.g. "帮我改一下 package.json 的 build script")
-  // should be treated as non-English so it gets translated into English cleanly.
-  if (han >= 2 && han * 2 >= words.length) return false
+  // Substantial non-Latin script (e.g. CJK/Hangul/Kana/Cyrillic/Arabic/Thai/Hindi mixed with English identifiers)
+  if (strongNonLatin >= 2 && strongNonLatin * 2 >= words.length) return false
   if (nonLatin >= words.length) return false
 
-  // Pure ASCII Latin prose (no CJK / non-Latin / accented Latin characters) in a coding context is English
-  const hasAccentedLatin = /[^\x00-\x7F]/.test(prose) && nonLatin === 0
-  if (nonLatin === 0 && !hasAccentedLatin) return true
+  const spec = resolveLanguageSpec(targetLanguage)
+  const accentedLatin = prose.match(NON_ASCII_LATIN)?.length ?? 0
 
-  if (words.length < 5) return han === 0
-  const common = words.filter(w => COMMON_ENGLISH_WORDS.has(w.toLowerCase())).length
-  return common / words.length >= 0.12
-}
+  // For non-Latin target languages (Chinese, Japanese, Korean, Russian, Arabic, Thai, Hindi):
+  // pure ASCII Latin prose without non-Latin letters is English.
+  if (spec.script !== 'latin') {
+    if (nonLatin === 0 && accentedLatin === 0) return true
+    if (words.length < 5) return strongNonLatin === 0
+    const common = words.filter(w => COMMON_ENGLISH_WORDS.has(w.toLowerCase())).length
+    return common / words.length >= 0.12
+  }
 
-export function hasChinese(value: string): boolean {
-  return /\p{Script=Han}/u.test(stripCode(value))
+  // For Latin-script target languages (Spanish, French, German, Portuguese, Italian, Vietnamese, Indonesian, Turkish):
+  if (accentedLatin >= 1) return false
+
+  const targetStopwords = LATIN_LANG_STOPWORDS[spec.code]
+  const lowerWords = words.map(w => w.toLowerCase())
+  const enHits = lowerWords.filter(w => COMMON_ENGLISH_WORDS.has(w)).length
+  const targetHits = targetStopwords ? lowerWords.filter(w => targetStopwords.has(w)).length : 0
+
+  if (targetHits > 0 && targetHits >= enHits) return false
+  if (words.length < 5) return enHits > 0 || targetHits === 0
+  return enHits / words.length >= 0.15
 }
 
 export type MarkdownBlock = { text: string; isCode: boolean }
@@ -152,10 +168,7 @@ export function chunkProseBlocks(
   for (let i = 0; i < blocks.length; i++) {
     const b = blocks[i]!
     const len = b.length
-    if (
-      curBlocks.length > 0 &&
-      (curBlocks.length >= maxBlocksPerChunk || curChars + len > maxCharsPerChunk)
-    ) {
+    if (curBlocks.length > 0 && (curBlocks.length >= maxBlocksPerChunk || curChars + len > maxCharsPerChunk)) {
       pushChunk()
     }
     curIndices.push(i)
@@ -246,15 +259,14 @@ export function restoreFencedCode(translated: string, blocks: readonly string[])
       missing.push(blocks[i]!)
     }
   }
-  // Safety net: if a model ever dropped a code block placeholder, append the original code block so nothing is lost
   if (missing.length > 0) {
     out = `${out.trimEnd()}\n\n${missing.join('\n\n')}`
   }
   return out
 }
 
-export function isUntranslatedEcho(source: string, output: string): boolean {
-  return output.trim() === source.trim() && isMostlyEnglish(source) !== undefined
+export function isUntranslatedEcho(source: string, output: string, targetLanguage?: string): boolean {
+  return output.trim() === source.trim() && isMostlyEnglish(source, targetLanguage) !== undefined
 }
 
 /**

@@ -696,7 +696,7 @@ test('20. 瞬时 503 错误自动重试并最终成功，不提前弹出报错�
   expect(await drawnJson(ui)).toContain('中文(Transient outage recovery test.)')
 })
 
-test('21. /translate 命令完整控制（双语、思考等级、识图开关、状态统计、测试连接）', async ($, on) => {
+test('21. /translate 命令完整控制（双语、语言切换、思考翻译、思考等级、识图开关、状态统计、测试连接）', async ($, on) => {
   const seen: CapturedReq[] = []
   mock.env(on, DS_ENV)
   mock.store(on)
@@ -711,23 +711,29 @@ test('21. /translate 命令完整控制（双语、思考等级、识图开关�
   })
 
   const r1 = await $.command.run(runCmd('bilingual'))
-  expect(r1.text).toContain('中英双语对照')
-  expect(r1.text).toContain('缓存:')
+  expect(r1.text).toContain('Bilingual')
+  expect(r1.text).toContain('Cache')
+
+  const rLang = await $.command.run(runCmd('lang ja'))
+  expect(rLang.text).toContain('Japanese')
+
+  const rThink = await $.command.run(runCmd('thinking on'))
+  expect(rThink.text).toContain('Thinking: ON')
 
   const rEff = await $.command.run(runCmd('effort max'))
-  expect(rEff.text).toContain('思考: max')
+  expect(rEff.text).toContain('Effort: max')
 
   const rVis = await $.command.run(runCmd('vision off'))
-  expect(rVis.text).toContain('已关闭')
+  expect(rVis.text).toContain('OFF')
 
   const r2 = await $.command.run(runCmd('off'))
-  expect(r2.text).toContain('已关闭')
+  expect(r2.text).toContain('OFF')
   expect(await $.prompt.submit(typed('关闭时不翻译'))).toMatchObject({ text: '关闭时不翻译' })
   expect(seen).toHaveLength(0)
 
   await $.command.run(runCmd('on'))
   const r3 = await $.command.run(runCmd('test'))
-  expect(r3.text).toContain('连接成功')
+  expect(r3.text).toContain('Connected')
 })
 
 test('22. 持久化缓存生效: 多次渲染与重启后命中缓存不再重复请求', async ($, on) => {
@@ -757,4 +763,104 @@ test('22. 持久化缓存生效: 多次渲染与重启后命中缓存不再重�
   })
   expect(await drawnJson(ui2)).toContain('中文(All tests passed with zero warnings.)')
   expect(seen).toHaveLength(1)
+})
+
+test('23. 思考过程翻译开关 (translateThinking=true): 不破坏思考块签名，自动翻译并渲染思考译文', {
+  options: { translateThinking: true },
+}, async ($, on) => {
+  const seen: CapturedReq[] = []
+  const clock = mock.clock(on)
+  mock.env(on, DS_ENV)
+  mock.store(on)
+  fakeMultiProtocolApi(on, seen)
+  const session = mock.session(on)
+  drawMessages(on)
+
+  const thinkingText = 'I should verify whether the target file is empty before writing.'
+  const replyText = 'The target file is empty, so writing now is safe.'
+
+  await $.session.append({
+    door: 'response',
+    origin: { kind: 'composer' },
+    uuid: 'a-think-1',
+    message: {
+      type: 'assistant',
+      content: [{ type: 'thinking', signature: 'sig_crypto_keep_intact', thinking: thinkingText }],
+    },
+  })
+  await $.session.append(responseRow(replyText))
+  await clock.advance(200)
+
+  // Signed thinking block in transcript must stay 100% untouched!
+  const storedThinking = session.appended().find(r => r.uuid === 'a-think-1')?.message.content[0] as {
+    thinking?: string
+    signature?: string
+  }
+  expect(storedThinking?.thinking).toBe(thinkingText)
+  expect(storedThinking?.signature).toBe('sig_crypto_keep_intact')
+
+  // AssistantMessage renders translated thinking header above the translated reply
+  const ui = await $.ui.mount({
+    plugin: 'cc-translate',
+    surface: 'terminal',
+    component: 'AssistantMessage',
+    props: { text: replyText, isFirstOfReply: true },
+  })
+  const drawn = await drawnJson(ui)
+  expect(drawn).toContain('∴ 思考过程译文')
+  expect(drawn).toContain(`中文(${thinkingText})`)
+  expect(drawn).toContain(`中文(${replyText})`)
+})
+
+test('24. 思考过程翻译关闭 (默认 translateThinking=false): 跳过思考块翻译不消耗额外 Token', async ($, on) => {
+  const seen: CapturedReq[] = []
+  const clock = mock.clock(on)
+  mock.env(on, DS_ENV)
+  mock.store(on)
+  fakeMultiProtocolApi(on, seen)
+  mock.session(on)
+
+  await $.session.append({
+    door: 'response',
+    origin: { kind: 'composer' },
+    uuid: 'a-think-off',
+    message: {
+      type: 'assistant',
+      content: [{ type: 'thinking', signature: 'sig_keep', thinking: 'Internal English reasoning step.' }],
+    },
+  })
+  await clock.advance(200)
+  expect(seen).toHaveLength(0)
+})
+
+test('25. 全球多语言支持: 日语、韩语、无重音西班牙语、德语、俄语、阿拉伯语均可准确识别并翻译', async ($, on) => {
+  const seen: CapturedReq[] = []
+  mock.env(on, DS_ENV)
+  mock.store(on)
+  fakeMultiProtocolApi(on, seen)
+  on('prompt.submit', (_$, e) => ({ text: e.text }))
+
+  const runCmd = (args: string) => ({
+    command: 'translate',
+    args,
+    origin: { kind: 'composer' as const },
+    presentation: { kind: 'inline' } as never,
+  })
+
+  const samples: [string, string, string][] = [
+    ['ja', 'Japanese', 'このエラーの原因を調べて修正してください'],
+    ['ko', 'Korean', '이 파일의 빌드 오류를 확인하고 수정해 주세요'],
+    ['es', 'Spanish', 'ayuda para arreglar este error en el archivo de configuracion'],
+    ['de', 'German', 'bitte prufe diesen fehler in der datei und erklare die ursache'],
+    ['ru', 'Russian', 'Проверь ошибку сборки в этом файле'],
+    ['ar', 'Arabic', 'يرجى فحص هذا الخطأ في الملف وإصلاحه'],
+  ]
+
+  for (const [code, expectedName, prompt] of samples) {
+    await $.command.run(runCmd(`lang ${code}`))
+    const before = seen.length
+    await $.prompt.submit(typed(prompt))
+    expect(seen.length).toBe(before + 1)
+    expect(seen[seen.length - 1]?.system).toContain(expectedName)
+  }
 })

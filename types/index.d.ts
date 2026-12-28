@@ -20,8 +20,10 @@ declare module 'claude-code' {
       enabled: ToggleOverride
       mode: '' | DisplayMode
       order: '' | BilingualOrder
+      language: string
       apiFormat: '' | ApiFormat
       thinkingEffort: '' | ThinkingEffort
+      translateThinking: ToggleOverride
       visionContext: ToggleOverride
       provider: string
       showBar: ToggleOverride
@@ -29,6 +31,7 @@ declare module 'claude-code' {
       original: StateFamily<string>
       english: StateFamily<string>
       showOriginal: StateFamily<boolean>
+      hideThinking: StateFamily<boolean>
     }
   }
 }

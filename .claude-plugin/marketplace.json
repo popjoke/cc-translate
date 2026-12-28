@@ -1,6 +1,6 @@
 {
   "name": "cc-translate",
-  "description": "面向 Claude Code 的中英无感翻译插件，兼容 OpenAI 与 Anthropic 双协议。",
+  "description": "CC Translate — Multilingual seamless translation plugin for Claude Code (16+ languages ⇄ English, OpenAI & Anthropic APIs). / 面向 Claude Code 的多语言无感翻译插件，兼容 OpenAI 与 Anthropic 双协议。",
   "owner": {
     "name": "popjoke"
   },
@@ -8,7 +8,7 @@
     {
       "name": "cc-translate",
       "source": "./",
-      "description": "中文提问自动转英文发给 Claude，英文回复自动转中文展示；兼容 OpenAI 与 Anthropic 双协议（默认 DeepSeek）。"
+      "description": "Multilingual seamless translation for Claude Code (16+ languages ⇄ English, thinking blocks, vision context, OpenAI & Anthropic APIs). / 多语言提问自动转英文给 Claude，回复与思考过程自动转回母语。"
     }
   ]
 }
