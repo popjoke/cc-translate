@@ -1,7 +1,7 @@
 {
   "name": "cc-translate",
   "displayName": "CC Translate — Multilingual Bridge for Claude Code",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Multilingual seamless translation plugin for Claude Code (16+ languages ⇄ English): native-language prompts go to Claude in English; replies, thinking blocks & tool labels translate back. OpenAI & Anthropic APIs, vision context & long-conversation optimizations. / 面向 Claude Code 的多语言无感翻译插件，兼容 OpenAI 与 Anthropic 双协议。",
   "author": {
     "name": "popjoke"
@@ -36,8 +36,8 @@
     "language": {
       "type": "string",
       "title": "Language / 目标语言",
-      "description": "Your native language (16 built-in languages or any custom language name): Simplified Chinese, Traditional Chinese, Japanese, Korean, Spanish, French, German, Portuguese, Russian, Arabic, Italian, Vietnamese, Thai, Indonesian, Hindi, Turkish.",
-      "default": "Simplified Chinese"
+      "description": "auto (follow system locale by default) or any of 16+ built-in languages: Simplified Chinese, Traditional Chinese, Japanese, Korean, Spanish, French, German, Portuguese, Russian, Arabic, Italian, Vietnamese, Thai, Indonesian, Hindi, Turkish.",
+      "default": "auto"
     },
     "mode": {
       "type": "string",

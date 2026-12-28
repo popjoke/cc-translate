@@ -33,7 +33,7 @@
 
 - **纯母语无感模式（默认 `only`）**：你输入中文、看到的也是中文；Claude 在底层收到英文并全程在英文上下文中推理。每条消息下方附带轻量的 `[查看发送的英文]` / `[查看英文原文]` 按钮，随时一键核对原文，也可随时切换双语对照模式（`bilingual`）。
 - **思考过程翻译开关（`translateThinking`）**：可通过 `/translate thinking on|off` 或设置面板一键开启。插件只读取 Claude 的思考块进行翻译，**绝不修改带签名的原始思考块**，并在对应回复或工具调用上方以可折叠的 `∴ 思考过程译文` 呈现，零破坏、零签名报错。
-- **支持全球 16+ 主流语言**：内置简体中文、繁體中文、日本語、한국어、Español、Français、Deutsch、Português、Русский、العربية、Italiano、Tiếng Việt、ไทย、Bahasa Indonesia、हिन्दी、Türkçe（及任意自定义语言），支持对拉丁字母语言（西/法/德/葡/意/越/印尼/土）的精准语种识别与界面本地化。
+- **支持全球 16+ 主流语言（默认跟随系统语言 `auto`）**：内置简体中文、繁體中文、日本語、한국어、Español、Français、Deutsch、Português、Русский、العربية、Italiano、Tiếng Việt、ไทย、Bahasa Indonesia、हिन्दी、Türkçe（及任意自定义语言）；**设置面板菜单与按钮语言会随所选语言自动本地化**（中文即全中文菜单，日语即全日文菜单），同时支持拉丁字母语种精准识别。
 - **双协议原生兼容（OpenAI & Anthropic）**：
   - **OpenAI Chat Completions 格式**（`/chat/completions`）：默认开箱支持 DeepSeek，内置智谱 GLM、通义千问 Qwen、OpenAI、OpenRouter、本地 Ollama 及任意 OpenAI 兼容接口。
   - **Anthropic Messages 格式**（`/v1/messages`）：原生支持官方 `api.anthropic.com`（`x-api-key` + `anthropic-version`）、`api.deepseek.com/anthropic` 以及各类 Anthropic 兼容接口（HTTP 401 时自动切换 `Bearer` 认证重试）。
@@ -117,6 +117,8 @@ claude plugin install cc-translate --marketplace ./cc-translate
 | `/translate bar on\|off` | 显示 / 隐藏输入框上方的快捷状态栏 |
 | `/translate settings` | 打开终端内交互式设置面板 |
 | `/translate test` | 测试当前翻译接口连通性与耗时 |
+| `/translate update` | 直接从 GitHub 拉取最新版本并热重载生效（支持市场安装、源码克隆及离线包自动迁移） |
+| `/translate check-update` | 检查 GitHub 是否有新版本 |
 
 ---
 
@@ -128,7 +130,7 @@ claude plugin install cc-translate --marketplace ./cc-translate
 
 - **Seamless Native-Language Mode (`only` by default)**: Write prompts and read clean native-language replies while Claude reasons in pure English. Every message includes a subtle toggle (`View sent English` / `View original English`) to inspect the English anytime, or switch to side-by-side `bilingual` mode.
 - **Optional Thinking-Block Translation (`translateThinking`)**: Toggle via `/translate thinking on|off` or `/translate settings`. Observes Claude's reasoning blocks **without ever mutating signed thinking payloads**, displaying a clean collapsible translated thinking note (`∴ Thinking (translated)`) right above the reply or tool call.
-- **16+ Built-in World Languages**: Simplified Chinese (`zh-CN`), Traditional Chinese (`zh-TW`), Japanese (`ja`), Korean (`ko`), Spanish (`es`), French (`fr`), German (`de`), Portuguese (`pt`), Russian (`ru`), Arabic (`ar`), Italian (`it`), Vietnamese (`vi`), Thai (`th`), Indonesian (`id`), Hindi (`hi`), Turkish (`tr`), plus any custom language—with smart language detection even for unaccented Latin-script prompts and localized UI controls.
+- **16+ Built-in World Languages (Follows System Locale `auto` by Default)**: Simplified Chinese (`zh-CN`), Traditional Chinese (`zh-TW`), Japanese (`ja`), Korean (`ko`), Spanish (`es`), French (`fr`), German (`de`), Portuguese (`pt`), Russian (`ru`), Arabic (`ar`), Italian (`it`), Vietnamese (`vi`), Thai (`th`), Indonesian (`id`), Hindi (`hi`), Turkish (`tr`), plus any custom language—with smart detection even for unaccented Latin-script prompts and **fully localized settings menus matching your chosen language**.
 - **Dual-Protocol API Engine (OpenAI & Anthropic)**:
   - **OpenAI Chat Completions (`/chat/completions`)**: Out-of-the-box presets for DeepSeek (default), Zhipu GLM, Qwen (DashScope), OpenAI, OpenRouter, local Ollama, and any OpenAI-compatible gateway.
   - **Anthropic Messages (`/v1/messages`)**: Native support for official `api.anthropic.com` (`x-api-key` + `anthropic-version`), `api.deepseek.com/anthropic`, and third-party Anthropic-compatible relays (with automatic `Authorization: Bearer` retry on HTTP 401).
@@ -197,6 +199,8 @@ In a terminal, `claude plugin configure cc-translate@cc-translate` only lists op
 | `/translate bar on\|off` | Show or hide the compact status bar above the prompt |
 | `/translate settings` | Open the interactive settings modal inside Claude Code |
 | `/translate test` | Run a live connectivity and latency check |
+| `/translate update` | Pull the latest version directly from GitHub and hot-reload |
+| `/translate check-update` | Check GitHub for newer versions |
 
 ---
 
@@ -207,7 +211,7 @@ claude plugin validate . --strict
 claude plugin test .
 ```
 
-Includes 25 automated tests covering 16+ languages, thinking-block translation (without mutating signed blocks), dual-protocol OpenAI/Anthropic support, thinking effort, vision context & fallback, long prompt code stripping, chunked parallel long-reply translation, streaming pre-translation, sliding context, scrollback protection, `AskUserQuestion`, `/btw`, provider fallback, and transient 503 retries.
+Includes 30 automated tests covering system locale auto-detection, localized settings menus, collapsed `ToolGroup` preservation, GitHub update checks, 16+ languages, thinking-block translation (without mutating signed blocks), dual-protocol OpenAI/Anthropic support, thinking effort, vision context & fallback, long prompt code stripping, chunked parallel long-reply translation, streaming pre-translation, sliding context, scrollback protection, `AskUserQuestion`, `/btw`, provider fallback, and transient 503 retries.
 
 ## Acknowledgments / 致谢
 

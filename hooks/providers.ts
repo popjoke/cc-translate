@@ -188,8 +188,13 @@ export function detectFormat(
 
 export function resolveOpenAIEndpoint(baseUrl: string): string {
   const trimmed = baseUrl.trim().replace(/\/+$/, '')
-  if (!trimmed) throw new Error('未设置翻译接口地址 (baseUrl)')
-  const url = new URL(trimmed)
+  if (!trimmed) throw new Error('Translation baseUrl is not configured / 未设置翻译接口地址 (baseUrl)')
+  let url: URL
+  try {
+    url = new URL(trimmed)
+  } catch {
+    throw new Error(`Invalid baseUrl "${trimmed}" (must start with http:// or https://)`)
+  }
   let path = url.pathname.replace(/\/+$/, '')
   if (path.endsWith('/chat/completions')) {
     url.pathname = path
@@ -206,8 +211,13 @@ export function resolveOpenAIEndpoint(baseUrl: string): string {
 
 export function resolveAnthropicEndpoint(baseUrl: string): string {
   const trimmed = baseUrl.trim().replace(/\/+$/, '')
-  if (!trimmed) throw new Error('未设置翻译接口地址 (baseUrl)')
-  const url = new URL(trimmed)
+  if (!trimmed) throw new Error('Translation baseUrl is not configured / 未设置翻译接口地址 (baseUrl)')
+  let url: URL
+  try {
+    url = new URL(trimmed)
+  } catch {
+    throw new Error(`Invalid baseUrl "${trimmed}" (must start with http:// or https://)`)
+  }
   let path = url.pathname.replace(/\/+$/, '')
   if (path.endsWith('/messages')) {
     url.pathname = path
@@ -403,7 +413,9 @@ function extractOpenAIContent(text: string): string {
   } catch {
     throw new Error('OpenAI 接口返回了非 JSON 内容')
   }
-  const choice = (data as { choices?: { message?: { content?: unknown; refusal?: string } }[] })?.choices?.[0]
+  const choice = (
+    data as { choices?: { finish_reason?: string; message?: { content?: unknown; refusal?: string } }[] }
+  )?.choices?.[0]
   const message = choice?.message
   if (!message) throw new Error('OpenAI 接口响应缺少 choices[0].message')
   if (typeof message.refusal === 'string' && message.refusal.trim()) {
@@ -420,7 +432,12 @@ function extractOpenAIContent(text: string): string {
       .join('')
   }
   const cleaned = stripThinkingTags(out)
-  if (!cleaned) throw new Error('OpenAI 接口返回了空译文')
+  if (!cleaned) {
+    if (choice?.finish_reason === 'length') {
+      throw new Error('译文输出达到长度上限（finish_reason=length），建议降低思考等级如 /translate effort disabled')
+    }
+    throw new Error('OpenAI 接口返回了空译文')
+  }
   return cleaned
 }
 

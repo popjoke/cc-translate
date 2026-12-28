@@ -864,3 +864,166 @@ test('25. 全球多语言支持: 日语、韩语、无重音西班牙语、德�
     expect(seen[seen.length - 1]?.system).toContain(expectedName)
   }
 })
+
+test('26. 折叠态 ToolGroup 绝不强制展开刷屏；已展开的 ToolGroup 正常翻译标签', async ($, on) => {
+  const seen: CapturedReq[] = []
+  const clock = mock.clock(on)
+  mock.env(on, DS_ENV)
+  mock.store(on)
+  fakeMultiProtocolApi(on, seen)
+  on('ui.render', { component: 'ToolGroup' }, ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return Text({
+      children: e.props.isExpanded
+        ? e.props.calls.map(c => String((c.input as { description?: string }).description ?? '')).join(' | ')
+        : 'COLLAPSED_SUMMARY',
+    }) as RenderElement
+  })
+
+  const bashCalls = [
+    { tool_use_id: 'b1', tool: 'Bash', input: { command: 'ss -tulnp', description: 'Check listening ports' }, isRunning: false, isErrored: false, isInterrupted: false },
+    { tool_use_id: 'b2', tool: 'Bash', input: { command: 'systemctl status', description: 'Inspect service status' }, isRunning: false, isErrored: false, isInterrupted: false },
+  ]
+
+  // Collapsed group must STAY collapsed (never force isExpanded: true)
+  const collapsedUi = await $.ui.mount({
+    plugin: 'cc-translate',
+    surface: 'terminal',
+    component: 'ToolGroup',
+    props: { calls: bashCalls, isActive: false, isExpanded: false },
+  })
+  await clock.advance(2000)
+  expect(await drawnJson(collapsedUi)).toContain('COLLAPSED_SUMMARY')
+  expect(seen).toHaveLength(0)
+
+  // Already-expanded group translates its labels cleanly
+  const expandedUi = await $.ui.mount({
+    plugin: 'cc-translate',
+    surface: 'terminal',
+    component: 'ToolGroup',
+    props: { calls: bashCalls, isActive: false, isExpanded: true },
+  })
+  await clock.advance(2000)
+  const expDrawn = await drawnJson(expandedUi)
+  expect(expDrawn).toContain('中文(Check listening ports)')
+  expect(expDrawn).toContain('中文(Inspect service status)')
+})
+
+test('27. /translate check-update 从 GitHub 检测新版本并提示可更新', async ($, on) => {
+  mock.env(on, {})
+  mock.store(on)
+  on('http.fetch', (_$, e) => {
+    if (String(e.url).includes('raw.githubusercontent.com/popjoke/cc-translate')) {
+      return {
+        value: {
+          status: 200,
+          ok: true,
+          headers: {},
+          text: JSON.stringify({ name: 'cc-translate', version: '9.9.9' }),
+        },
+      }
+    }
+    return { value: { status: 404, ok: false, headers: {}, text: '' } }
+  })
+
+  const runCmd = (args: string) => ({
+    command: 'translate',
+    args,
+    origin: { kind: 'composer' as const },
+    presentation: { kind: 'inline' } as never,
+  })
+
+  const res = await $.command.run(runCmd('check-update'))
+  expect(res.text).toContain('v9.9.9')
+  const st = await $.command.run(runCmd('status'))
+  expect(st.text).toContain('v9.9.9')
+})
+
+test('28. 防二次翻译: 已翻成英文但引用了中文界面词的提示词，session.append 不会重复再翻', async ($, on) => {
+  const seen: CapturedReq[] = []
+  mock.env(on, DS_ENV)
+  mock.store(on)
+  on('http.fetch', (_$, e) => {
+    seen.push({ url: String(e.url), headers: {}, body: {}, system: '', userText: '' })
+    return {
+      value: {
+        status: 200,
+        ok: true,
+        headers: {},
+        text: JSON.stringify({
+          choices: [{ message: { content: 'Fix "提交订单" and "取消支付" in Checkout.tsx' } }],
+        }),
+      },
+    }
+  })
+  mock.session(on)
+  on('prompt.submit', (_$, e) => ({ text: e.text }))
+
+  const sent = await $.prompt.submit(typed('修一下提交订单和取消支付按钮'))
+  expect(seen).toHaveLength(1)
+
+  await $.session.append({
+    door: 'prompt',
+    origin: { kind: 'composer' },
+    uuid: 'u-quoted-zh',
+    message: { type: 'user', content: [{ type: 'text', text: (sent as { text: string }).text }] },
+  })
+  // Must NOT translate a second time!
+  expect(seen).toHaveLength(1)
+})
+
+test('29. 设置面板菜单随语言自动切换: 中文模式纯中文菜单，日语模式纯日语菜单', async ($, on) => {
+  mock.env(on, DS_ENV)
+  mock.store(on)
+
+  // Default Simplified Chinese -> pure Chinese settings menu
+  const zhUi = await $.ui.mount({
+    plugin: 'cc-translate',
+    surface: 'terminal',
+    component: 'Pane',
+    requestId: 'cc-translate-settings',
+    props: {},
+  } as never)
+  const zhDrawn = await drawnJson(zhUi)
+  expect(zhDrawn).toContain('翻译总开关：已开启')
+  expect(zhDrawn).toContain('思考过程翻译：关闭')
+  expect(zhDrawn).toContain('从 GitHub 检查并更新')
+
+  // Switch to Japanese -> the SAME open Pane reactively re-renders in pure Japanese!
+  await $.command.run({
+    command: 'translate',
+    args: 'lang ja',
+    origin: { kind: 'composer' },
+    presentation: { kind: 'inline' } as never,
+  })
+  const jaDrawn = await drawnJson(zhUi)
+  expect(jaDrawn).toContain('翻訳機能：ON')
+  expect(jaDrawn).toContain('思考プロセス翻訳：OFF')
+  expect(jaDrawn).toContain('GitHub から更新')
+})
+
+test('30. 默认语言跟随系统 locale (auto): 自动识别 LANG=ja_JP.UTF-8 为日语并渲染日语菜单', {
+  options: { language: 'auto' },
+}, async ($, on) => {
+  mock.env(on, { ...DS_ENV, LANG: 'ja_JP.UTF-8' })
+  mock.store(on)
+
+  const st = await $.command.run({
+    command: 'translate',
+    args: 'status',
+    origin: { kind: 'composer' },
+    presentation: { kind: 'inline' } as never,
+  })
+  expect(st.text).toContain('Japanese')
+
+  const ui = await $.ui.mount({
+    plugin: 'cc-translate',
+    surface: 'terminal',
+    component: 'Pane',
+    requestId: 'cc-translate-settings',
+    props: {},
+  } as never)
+  const drawn = await drawnJson(ui)
+  expect(drawn).toContain('システム言語に従う（検出：日本語）')
+  expect(drawn).toContain('翻訳機能：ON')
+})
