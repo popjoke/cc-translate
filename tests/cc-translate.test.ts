@@ -1,6 +1,8 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { On, RenderElement } from 'claude-code'
 
+declare function setTimeout(run: () => void, ms: number): unknown
+
 const typed = (text: string) => ({ text, wait: false, origin: { kind: 'composer' as const } })
 const TINY_PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
 
@@ -985,9 +987,9 @@ test('29. 设置面板菜单随语言自动切换: 中文模式纯中文菜单�
     props: {},
   } as never)
   const zhDrawn = await drawnJson(zhUi)
-  expect(zhDrawn).toContain('翻译总开关：已开启')
-  expect(zhDrawn).toContain('思考过程翻译：关闭')
-  expect(zhDrawn).toContain('从 GitHub 检查并更新')
+  expect(zhDrawn).toContain('思考译文')
+  expect(zhDrawn).toContain('翻译接口')
+  expect(zhDrawn).toContain('更多选项')
 
   // Switch to Japanese -> the SAME open Pane reactively re-renders in pure Japanese!
   await $.command.run({
@@ -997,9 +999,9 @@ test('29. 设置面板菜单随语言自动切换: 中文模式纯中文菜单�
     presentation: { kind: 'inline' } as never,
   })
   const jaDrawn = await drawnJson(zhUi)
-  expect(jaDrawn).toContain('翻訳機能：ON')
-  expect(jaDrawn).toContain('思考プロセス翻訳：OFF')
-  expect(jaDrawn).toContain('GitHub から更新')
+  expect(jaDrawn).toContain('プロバイダー')
+  expect(jaDrawn).toContain('思考の翻訳')
+  expect(jaDrawn).toContain('詳細設定')
 })
 
 test('30. 默认语言跟随系统 locale (auto): 自动识别 LANG=ja_JP.UTF-8 为日语并渲染日语菜单', {
@@ -1024,6 +1026,74 @@ test('30. 默认语言跟随系统 locale (auto): 自动识别 LANG=ja_JP.UTF-8 
     props: {},
   } as never)
   const drawn = await drawnJson(ui)
-  expect(drawn).toContain('システム言語に従う（検出：日本語）')
-  expect(drawn).toContain('翻訳機能：ON')
+  expect(drawn).toContain('システムに従う（日本語）')
+  expect(drawn).toContain('プロバイダー')
+})
+
+test('31. 状态栏 [设置] 按钮: 点击事件结束前必须已打开面板，否则窄终端 (<144 列) 会被当作未经请求而不显示', async ($, on) => {
+  mock.env(on, DS_ENV)
+  mock.store(on)
+  const opened: string[] = []
+  on('ui.open', async (_$, e) => {
+    await new Promise<void>(resolve => setTimeout(resolve, 50))
+    opened.push(e.id)
+    return { value: { isPlaced: true } }
+  })
+
+  const bar = await $.ui.mount({
+    plugin: 'cc-translate',
+    surface: 'terminal',
+    component: 'AbovePrompt',
+    requestId: 'above-prompt',
+    props: { hasSurvey: false },
+  } as never)
+  await bar.press({ key: 'cc-btn-settings' })
+  expect(opened).toEqual(['cc-translate-settings'])
+})
+
+test('32. 设置面板获取模型列表: 请求 /models、可下拉选择模型；改了 Base URL 后旧列表不再显示', async ($, on) => {
+  mock.env(on, DS_ENV)
+  mock.store(on)
+  on('ui.toast', () => ({ value: undefined }) as never)
+  const seen: { url: string; auth?: string }[] = []
+  on('http.fetch', (_$, e) => {
+    const headers = (e.init?.headers ?? {}) as Record<string, string>
+    seen.push({ url: String(e.url), auth: headers.authorization })
+    return {
+      value: {
+        ok: true,
+        status: 200,
+        headers: {},
+        text: JSON.stringify({ data: [{ id: 'deepseek-v4-pro' }, { id: 'deepseek-flash' }, { id: 'deepseek-flash' }] }),
+      },
+    } as never
+  })
+  const ui = await $.ui.mount({
+    plugin: 'cc-translate',
+    surface: 'terminal',
+    component: 'Pane',
+    requestId: 'cc-translate-settings',
+    props: {},
+  } as never)
+  expect(await drawnJson(ui)).not.toContain('cc-set-pick-model')
+
+  expect(await drawnJson(ui)).not.toContain('cc-set-fetch-models')
+  await ui.press({ key: 'cc-set-more' })
+  await ui.press({ key: 'cc-set-fetch-models' })
+  expect(seen).toEqual([{ url: 'https://api.deepseek.com/models', auth: 'Bearer sk-ds-test' }])
+  const drawn = await drawnJson(ui)
+  expect(drawn).toContain('cc-set-pick-model')
+  expect(drawn).toContain('deepseek-v4-pro')
+
+  await ui.select({ key: 'cc-set-pick-model', value: 'deepseek-v4-pro' })
+  expect(await drawnJson(ui)).toContain('"value":"deepseek-v4-pro"')
+
+  // The list's last option swaps the picker for a text field
+  await ui.select({ key: 'cc-set-pick-model', value: '__manual__' })
+  expect(await drawnJson(ui)).toContain('cc-set-model')
+  await ui.input({ key: 'cc-set-model', kind: 'submit', text: 'my-own-model' })
+  expect(await drawnJson(ui)).toContain('"value":"my-own-model"')
+
+  await ui.input({ key: 'cc-set-baseurl', kind: 'submit', text: 'https://relay.example/v1' })
+  expect(await drawnJson(ui)).not.toContain('cc-set-pick-model')
 })

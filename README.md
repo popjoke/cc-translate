@@ -111,7 +111,7 @@ claude plugin install cc-translate --marketplace ./cc-translate
 
 任选以下方式之一（默认预设为 DeepSeek，也支持任意 OpenAI / Anthropic 格式接口）：
 
-1. **终端内可视化面板（推荐）**：在 Claude Code 中输入 `/translate settings`，一键切换语言与预设（DeepSeek / DeepSeek Anthropic / Anthropic / 智谱 / 通义 / OpenAI / Ollama），开启或关闭思考过程翻译，设置 Base URL、模型 ID、思考等级与 API Key，并点击 **测试连接**。
+1. **终端内可视化面板（推荐）**：在 Claude Code 中输入 `/translate settings`，选择服务商（DeepSeek / Anthropic / 智谱 / 通义 / OpenAI / OpenRouter / Ollama），或填写自己的接口地址与 API Key；模型列表会自动获取，直接下拉选择即可，最后点击 **测试连接**。接口协议、备用服务商、识图辅助等低频选项收在 **更多选项** 中。
 2. 在 Claude Code 会话中运行 `/plugin configure cc-translate@cc-translate`，按提示填写**插件配置**。
 3. **环境变量**：设置 `CC_TRANSLATE_API_KEY`，或对应预设变量：`DEEPSEEK_API_KEY`、`ANTHROPIC_API_KEY`（或 `CC_TRANSLATE_ANTHROPIC_API_KEY`）、`ZHIPU_API_KEY`、`DASHSCOPE_API_KEY`、`OPENAI_API_KEY`、`OPENROUTER_API_KEY`。
 
@@ -193,7 +193,7 @@ After installation, start a new Claude Code session or run `/reload-plugins`, th
 
 Choose any of the following (DeepSeek is the default preset; any OpenAI or Anthropic-compatible API works):
 
-1. **Interactive In-Terminal Settings Pane (recommended)**: Run `/translate settings` inside Claude Code to choose your language, toggle thinking-block translation, pick a preset, switch API format (`auto` / `openai` / `anthropic`), set thinking effort, save your API key, and run a live connection test.
+1. **Interactive In-Terminal Settings Pane (recommended)**: Run `/translate settings` inside Claude Code to pick a provider or enter your own base URL and API key. The model list is fetched automatically, so you choose a model from a dropdown, then run a live connection test. Protocol, fallback providers, vision context, and the status bar toggle are under **More options**.
 2. Run `/plugin configure cc-translate@cc-translate` inside Claude Code and follow the prompts to set **plugin options**.
 3. **Environment Variables**: Set `CC_TRANSLATE_API_KEY`, or a preset-specific variable: `DEEPSEEK_API_KEY`, `ANTHROPIC_API_KEY` (or `CC_TRANSLATE_ANTHROPIC_API_KEY`), `ZHIPU_API_KEY`, `DASHSCOPE_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`.
 
@@ -229,7 +229,7 @@ claude plugin validate . --strict
 claude plugin test .
 ```
 
-Includes 30 automated tests covering system locale auto-detection, localized settings menus, collapsed `ToolGroup` preservation, GitHub update checks, 16+ languages, thinking-block translation (without mutating signed blocks), dual-protocol OpenAI/Anthropic support, thinking effort, vision context & fallback, long prompt code stripping, chunked parallel long-reply translation, streaming pre-translation, sliding context, scrollback protection, `AskUserQuestion`, `/btw`, provider fallback, and transient 503 retries.
+Includes 32 automated tests covering system locale auto-detection, localized settings menus, collapsed `ToolGroup` preservation, GitHub update checks, 16+ languages, thinking-block translation (without mutating signed blocks), dual-protocol OpenAI/Anthropic support, thinking effort, vision context & fallback, long prompt code stripping, chunked parallel long-reply translation, streaming pre-translation, sliding context, scrollback protection, `AskUserQuestion`, `/btw`, provider fallback, and transient 503 retries.
 
 ## Acknowledgments / 致谢
 
