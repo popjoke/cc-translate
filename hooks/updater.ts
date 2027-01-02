@@ -1,6 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
-export const CURRENT_VERSION = '1.2.0'
+export const CURRENT_VERSION = '1.3.0'
 export const GITHUB_REPO = 'popjoke/cc-translate'
 export const REMOTE_MANIFEST_URL = `https://raw.githubusercontent.com/${GITHUB_REPO}/main/.claude-plugin/plugin.json`
 

@@ -987,9 +987,9 @@ test('29. 设置面板菜单随语言自动切换: 中文模式纯中文菜单�
     props: {},
   } as never)
   const zhDrawn = await drawnJson(zhUi)
-  expect(zhDrawn).toContain('翻译总开关：已开启')
-  expect(zhDrawn).toContain('思考过程翻译：关闭')
-  expect(zhDrawn).toContain('从 GitHub 检查并更新')
+  expect(zhDrawn).toContain('思考译文')
+  expect(zhDrawn).toContain('翻译接口')
+  expect(zhDrawn).toContain('更多选项')
 
   // Switch to Japanese -> the SAME open Pane reactively re-renders in pure Japanese!
   await $.command.run({
@@ -999,9 +999,9 @@ test('29. 设置面板菜单随语言自动切换: 中文模式纯中文菜单�
     presentation: { kind: 'inline' } as never,
   })
   const jaDrawn = await drawnJson(zhUi)
-  expect(jaDrawn).toContain('翻訳機能：ON')
-  expect(jaDrawn).toContain('思考プロセス翻訳：OFF')
-  expect(jaDrawn).toContain('GitHub から更新')
+  expect(jaDrawn).toContain('プロバイダー')
+  expect(jaDrawn).toContain('思考の翻訳')
+  expect(jaDrawn).toContain('詳細設定')
 })
 
 test('30. 默认语言跟随系统 locale (auto): 自动识别 LANG=ja_JP.UTF-8 为日语并渲染日语菜单', {
@@ -1026,8 +1026,8 @@ test('30. 默认语言跟随系统 locale (auto): 自动识别 LANG=ja_JP.UTF-8 
     props: {},
   } as never)
   const drawn = await drawnJson(ui)
-  expect(drawn).toContain('システム言語に従う（検出：日本語）')
-  expect(drawn).toContain('翻訳機能：ON')
+  expect(drawn).toContain('システムに従う（日本語）')
+  expect(drawn).toContain('プロバイダー')
 })
 
 test('31. 状态栏 [设置] 按钮: 点击事件结束前必须已打开面板，否则窄终端 (<144 列) 会被当作未经请求而不显示', async ($, on) => {
@@ -1077,14 +1077,22 @@ test('32. 设置面板获取模型列表: 请求 /models、可下拉选择模型
   } as never)
   expect(await drawnJson(ui)).not.toContain('cc-set-pick-model')
 
+  expect(await drawnJson(ui)).not.toContain('cc-set-fetch-models')
+  await ui.press({ key: 'cc-set-more' })
   await ui.press({ key: 'cc-set-fetch-models' })
   expect(seen).toEqual([{ url: 'https://api.deepseek.com/models', auth: 'Bearer sk-ds-test' }])
   const drawn = await drawnJson(ui)
   expect(drawn).toContain('cc-set-pick-model')
-  expect(drawn).toContain('已获取 2 个模型')
+  expect(drawn).toContain('deepseek-v4-pro')
 
   await ui.select({ key: 'cc-set-pick-model', value: 'deepseek-v4-pro' })
-  expect(await drawnJson(ui)).toContain('deepseek-v4-pro · disabled')
+  expect(await drawnJson(ui)).toContain('"value":"deepseek-v4-pro"')
+
+  // The list's last option swaps the picker for a text field
+  await ui.select({ key: 'cc-set-pick-model', value: '__manual__' })
+  expect(await drawnJson(ui)).toContain('cc-set-model')
+  await ui.input({ key: 'cc-set-model', kind: 'submit', text: 'my-own-model' })
+  expect(await drawnJson(ui)).toContain('"value":"my-own-model"')
 
   await ui.input({ key: 'cc-set-baseurl', kind: 'submit', text: 'https://relay.example/v1' })
   expect(await drawnJson(ui)).not.toContain('cc-set-pick-model')
