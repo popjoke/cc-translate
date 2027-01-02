@@ -1,6 +1,8 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { On, RenderElement } from 'claude-code'
 
+declare function setTimeout(run: () => void, ms: number): unknown
+
 const typed = (text: string) => ({ text, wait: false, origin: { kind: 'composer' as const } })
 const TINY_PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
 
@@ -1047,4 +1049,43 @@ test('31. 状态栏 [设置] 按钮: 点击事件结束前必须已打开面板�
   } as never)
   await bar.press({ key: 'cc-btn-settings' })
   expect(opened).toEqual(['cc-translate-settings'])
+})
+
+test('32. 设置面板获取模型列表: 请求 /models、可下拉选择模型；改了 Base URL 后旧列表不再显示', async ($, on) => {
+  mock.env(on, DS_ENV)
+  mock.store(on)
+  on('ui.toast', () => ({ value: undefined }) as never)
+  const seen: { url: string; auth?: string }[] = []
+  on('http.fetch', (_$, e) => {
+    const headers = (e.init?.headers ?? {}) as Record<string, string>
+    seen.push({ url: String(e.url), auth: headers.authorization })
+    return {
+      value: {
+        ok: true,
+        status: 200,
+        headers: {},
+        text: JSON.stringify({ data: [{ id: 'deepseek-v4-pro' }, { id: 'deepseek-flash' }, { id: 'deepseek-flash' }] }),
+      },
+    } as never
+  })
+  const ui = await $.ui.mount({
+    plugin: 'cc-translate',
+    surface: 'terminal',
+    component: 'Pane',
+    requestId: 'cc-translate-settings',
+    props: {},
+  } as never)
+  expect(await drawnJson(ui)).not.toContain('cc-set-pick-model')
+
+  await ui.press({ key: 'cc-set-fetch-models' })
+  expect(seen).toEqual([{ url: 'https://api.deepseek.com/models', auth: 'Bearer sk-ds-test' }])
+  const drawn = await drawnJson(ui)
+  expect(drawn).toContain('cc-set-pick-model')
+  expect(drawn).toContain('已获取 2 个模型')
+
+  await ui.select({ key: 'cc-set-pick-model', value: 'deepseek-v4-pro' })
+  expect(await drawnJson(ui)).toContain('deepseek-v4-pro · disabled')
+
+  await ui.input({ key: 'cc-set-baseurl', kind: 'submit', text: 'https://relay.example/v1' })
+  expect(await drawnJson(ui)).not.toContain('cc-set-pick-model')
 })

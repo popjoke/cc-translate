@@ -48,13 +48,19 @@ async function isOffline($: EngineInterface): Promise<boolean> {
   return /^(1|true|yes|on)$/i.test(flag.trim())
 }
 
-async function findClaudeCli($: EngineInterface): Promise<string> {
+export async function findClaudeCli($: EngineInterface): Promise<string> {
   const home = (await $.env.get('HOME')) || (await $.env.get('USERPROFILE'))
   if (home) {
     for (const name of ['claude.exe', 'claude']) {
       const candidate = `${home.replace(/[\\/]+$/, '')}/.local/bin/${name}`
       if (await $.fs.exists(candidate)) return candidate
     }
+  }
+  // npm installs on Windows only put a claude.cmd shim on PATH; run the real executable behind it
+  const appData = await $.env.get('APPDATA')
+  if (appData) {
+    const candidate = `${appData.replace(/[\\/]+$/, '')}/npm/node_modules/@anthropic-ai/claude-code/bin/claude.exe`
+    if (await $.fs.exists(candidate)) return candidate
   }
   return 'claude'
 }

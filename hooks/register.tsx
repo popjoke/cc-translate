@@ -5,10 +5,12 @@ import type { ApiFormat, BilingualOrder, DisplayMode, ThinkingEffort, ToggleOver
 import { detectSystemLanguage, resolveLanguageSpec, SUPPORTED_LANGUAGES, uiLabelsFor } from './languages'
 import { blocksPrompt, labelPrompt, thinkingPrompt, toEnglishPrompt, wholePrompt } from './prompts'
 import {
+  buildMainProvider,
   buildProviderChain,
   cleanText,
   completeWithFallback,
   DEFAULT_LANGUAGE,
+  fetchModelIds,
   PRESET_NAMES,
   PRESETS,
   resolveApiKey,
@@ -34,6 +36,7 @@ import {
   checkGitHubUpdate,
   createUpdateState,
   CURRENT_VERSION,
+  findClaudeCli,
   performGitHubUpdate,
   type UpdateState,
 } from './updater'
@@ -176,6 +179,7 @@ type RuntimeContext = {
   queue: QueueItem[]
   translatingInput: boolean
   testStatus: { running: boolean; message: string }
+  models: { running: boolean; baseUrl: string; ids: string[]; message: string }
   updateState: UpdateState
   updateChecked: boolean
   storeIndex: [string, number][] | null
@@ -200,6 +204,7 @@ function createContext(configuredOptions: PluginOptions): RuntimeContext {
     queue: [],
     translatingInput: false,
     testStatus: { running: false, message: '' },
+    models: { running: false, baseUrl: '', ids: [], message: '' },
     updateState: createUpdateState(),
     updateChecked: false,
     storeIndex: null,
@@ -507,17 +512,6 @@ async function rememberPromptPair(
   persistStore($, ctx, `o:${engId}`, typedText)
   persistStore($, ctx, `e:${typedId}`, englishText)
   pushContextTurn(ctx, 'user', `${compactContextSnippet(typedText, 80)} => ${compactContextSnippet(englishText, 100)}`)
-}
-
-async function findClaudeCli($: EngineInterface): Promise<string> {
-  const home = (await $.env.get('HOME')) || (await $.env.get('USERPROFILE'))
-  if (home) {
-    for (const name of ['claude.exe', 'claude']) {
-      const candidate = `${home.replace(/[\\/]+$/, '')}/.local/bin/${name}`
-      if (await $.fs.exists(candidate)) return candidate
-    }
-  }
-  return 'claude'
 }
 
 async function saveSensitiveApiKey($: EngineInterface, keyValue: string): Promise<string | undefined> {
@@ -1086,6 +1080,20 @@ async function runConnectionTest($: EngineInterface, ctx: RuntimeContext): Promi
     $.ui.invalidate('ui.render')
     return msg
   }
+}
+
+async function refreshModelList($: EngineInterface, ctx: RuntimeContext): Promise<void> {
+  if (ctx.models.running) return
+  const labels = uiLabelsFor(await getLanguage($, ctx))
+  ctx.models = { ...ctx.models, running: true, message: '' }
+  $.ui.invalidate('ui.render')
+  try {
+    const { baseUrl, ids } = await fetchModelIds($, ctx.options, await getFormat($, ctx))
+    ctx.models = { running: false, baseUrl, ids, message: labels.modelsFound(ids.length) }
+  } catch (err) {
+    ctx.models = { running: false, baseUrl: '', ids: [], message: `${labels.modelsFailed}: ${describeError(err)}` }
+  }
+  $.ui.invalidate('ui.render')
 }
 
 async function renderThinkingHeader(
@@ -1923,7 +1931,7 @@ export const register: Register = (on, configuredOptions) => {
             ...(ctx.translatingInput ? [Text({ color: 'warning', children: labels.translatingPrompt })] : []),
             Text({
               dimColor: true,
-              children: `${active?.model || labels.noModel} (${active?.format ?? 'openai'} · ${eff}${doThinking ? ' · ∴' : ''})${!hasKey && !active?.noKeyRequired ? ` · ${labels.noKey}` : ''}`,
+              children: `${active?.model || labels.noModel} · ${eff}${doThinking ? ' · ∴' : ''}${!hasKey && !active?.noKeyRequired ? ` · ${labels.noKey}` : ''}`,
             }),
           ],
         }),
@@ -1961,6 +1969,13 @@ export const register: Register = (on, configuredOptions) => {
     const active = buildProviderChain(ctx.options, fmt, pref, eff)[0]
     const hasKey = active ? Boolean(await resolveApiKey($, ctx.options, active)) : false
 
+    // Offer a fetched list only while the Base URL it came from is still the one configured
+    const main = buildMainProvider(ctx.options, fmt, eff)
+    const currentModel = main.model
+    const fetchedIds = ctx.models.baseUrl === main.baseUrl ? ctx.models.ids : []
+    const modelIds =
+      fetchedIds.length > 0 && currentModel && !fetchedIds.includes(currentModel) ? [currentModel, ...fetchedIds] : fetchedIds
+
     const formatOptionLabel = (v: ApiFormat) =>
       v === 'auto' ? labels.formatAuto : v === 'openai' ? labels.formatOpenAI : labels.formatAnthropic
     const presetLabel = (id: string, title: string) => (active?.name === id ? `✓ ${title}` : title)
@@ -1979,7 +1994,7 @@ export const register: Register = (on, configuredOptions) => {
               children: [
                 Text({
                   color: hasKey || active?.noKeyRequired ? 'success' : 'warning',
-                  children: `v${CURRENT_VERSION} · ${active?.model || labels.noModel} (${active?.format ?? 'openai'} · ${eff})${!hasKey && !active?.noKeyRequired ? ` · ${labels.noKey}` : ''}`,
+                  children: `v${CURRENT_VERSION} · ${active?.model || labels.noModel} · ${eff}${!hasKey && !active?.noKeyRequired ? ` · ${labels.noKey}` : ''}`,
                 }),
               ],
             }),
@@ -2088,27 +2103,65 @@ export const register: Register = (on, configuredOptions) => {
         Box({
           flexDirection: 'column',
           children: [
-            Text({ bold: true, children: labels.secPresets }),
-            Box({
-              flexDirection: 'row',
-              flexWrap: 'wrap',
-              gap: 1,
-              children: [
-                Button({ key: 'cc-p-ds', label: presetLabel('deepseek', 'DeepSeek (OpenAI)'), onPress: () => applyPreset($, ctx, 'deepseek') }),
-                Button({ key: 'cc-p-dsa', label: presetLabel('deepseek-anthropic', 'DeepSeek (Anthropic)'), onPress: () => applyPreset($, ctx, 'deepseek-anthropic') }),
-                Button({ key: 'cc-p-ant', label: presetLabel('anthropic', 'Anthropic'), onPress: () => applyPreset($, ctx, 'anthropic') }),
-                Button({ key: 'cc-p-zp', label: presetLabel('zhipu', 'Zhipu GLM'), onPress: () => applyPreset($, ctx, 'zhipu') }),
-                Button({ key: 'cc-p-qw', label: presetLabel('qwen', 'Qwen'), onPress: () => applyPreset($, ctx, 'qwen') }),
-                Button({ key: 'cc-p-oa', label: presetLabel('openai', 'OpenAI'), onPress: () => applyPreset($, ctx, 'openai') }),
-                Button({ key: 'cc-p-ol', label: presetLabel('ollama', 'Ollama'), onPress: () => applyPreset($, ctx, 'ollama') }),
-              ],
-            }),
-          ],
-        }),
-        Box({
-          flexDirection: 'column',
-          children: [
             Text({ bold: true, children: labels.secEndpoint }),
+            Input({
+              key: 'cc-set-baseurl',
+              label: labels.fieldBaseUrl,
+              value: cleanText(ctx.options.baseUrl) || 'https://api.deepseek.com',
+              submitLabel: labels.saveBtn,
+              placeholder: 'https://api.deepseek.com / https://api.anthropic.com',
+              onSubmit: async val => {
+                await saveOption($, ctx, 'baseUrl', val.trim())
+                await $.ui.toast('cc-translate: Base URL saved')
+              },
+            }),
+            Input({
+              key: 'cc-set-apikey',
+              label: labels.fieldApiKey,
+              value: '',
+              submitLabel: labels.saveBtn,
+              placeholder: hasKey ? labels.keySetPlaceholder : labels.keyUnsetPlaceholder,
+              onSubmit: async val => {
+                const saved = await saveSensitiveApiKey($, val)
+                if (saved) {
+                  ctx.options.apiKey = saved
+                  $.ui.invalidate('ui.render')
+                  await $.ui.toast('cc-translate: API Key saved')
+                  await refreshModelList($, ctx)
+                }
+              },
+            }),
+            Button({
+              key: 'cc-set-fetch-models',
+              label: ctx.models.running ? labels.fetchingModelsBtn : labels.fetchModelsBtn,
+              onPress: () => refreshModelList($, ctx),
+            }),
+            ...(ctx.models.message ? [Text({ dimColor: true, children: ctx.models.message })] : []),
+            ...(modelIds.length > 0
+              ? [
+                  Select({
+                    key: 'cc-set-pick-model',
+                    label: labels.pickModel,
+                    value: currentModel,
+                    options: modelIds.map(id => ({ value: id, label: id })),
+                    onSelect: async v => {
+                      await saveOption($, ctx, 'model', v)
+                      await $.ui.toast(`cc-translate: ${v}`)
+                    },
+                  }),
+                ]
+              : []),
+            Input({
+              key: 'cc-set-model',
+              label: labels.fieldModel,
+              value: cleanText(ctx.options.model) || active?.model || '',
+              submitLabel: labels.saveBtn,
+              placeholder: 'deepseek-flash / claude-haiku-4-5 / gpt-4o-mini',
+              onSubmit: async val => {
+                await saveOption($, ctx, 'model', val.trim())
+                await $.ui.toast('cc-translate: Model ID saved')
+              },
+            }),
             Select({
               key: 'cc-set-format',
               label: labels.fieldProtocol,
@@ -2134,43 +2187,6 @@ export const register: Register = (on, configuredOptions) => {
               },
             }),
             Input({
-              key: 'cc-set-baseurl',
-              label: labels.fieldBaseUrl,
-              value: cleanText(ctx.options.baseUrl) || 'https://api.deepseek.com',
-              submitLabel: labels.saveBtn,
-              placeholder: 'https://api.deepseek.com / https://api.anthropic.com',
-              onSubmit: async val => {
-                await saveOption($, ctx, 'baseUrl', val.trim())
-                await $.ui.toast('cc-translate: Base URL saved')
-              },
-            }),
-            Input({
-              key: 'cc-set-model',
-              label: labels.fieldModel,
-              value: cleanText(ctx.options.model) || active?.model || '',
-              submitLabel: labels.saveBtn,
-              placeholder: 'deepseek-flash / claude-haiku-4-5 / gpt-4o-mini',
-              onSubmit: async val => {
-                await saveOption($, ctx, 'model', val.trim())
-                await $.ui.toast('cc-translate: Model ID saved')
-              },
-            }),
-            Input({
-              key: 'cc-set-apikey',
-              label: labels.fieldApiKey,
-              value: '',
-              submitLabel: labels.saveBtn,
-              placeholder: hasKey ? labels.keySetPlaceholder : labels.keyUnsetPlaceholder,
-              onSubmit: async val => {
-                const saved = await saveSensitiveApiKey($, val)
-                if (saved) {
-                  ctx.options.apiKey = saved
-                  $.ui.invalidate('ui.render')
-                  await $.ui.toast('cc-translate: API Key saved')
-                }
-              },
-            }),
-            Input({
               key: 'cc-set-fallback',
               label: labels.fieldFallback,
               value: cleanText(ctx.options.fallback),
@@ -2180,6 +2196,26 @@ export const register: Register = (on, configuredOptions) => {
                 await saveOption($, ctx, 'fallback', val.trim())
                 await $.ui.toast('cc-translate: Fallbacks saved')
               },
+            }),
+          ],
+        }),
+        Box({
+          flexDirection: 'column',
+          children: [
+            Text({ bold: true, children: labels.secPresets }),
+            Box({
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              gap: 1,
+              children: [
+                Button({ key: 'cc-p-ds', label: presetLabel('deepseek', 'DeepSeek (OpenAI)'), onPress: () => applyPreset($, ctx, 'deepseek') }),
+                Button({ key: 'cc-p-dsa', label: presetLabel('deepseek-anthropic', 'DeepSeek (Anthropic)'), onPress: () => applyPreset($, ctx, 'deepseek-anthropic') }),
+                Button({ key: 'cc-p-ant', label: presetLabel('anthropic', 'Anthropic'), onPress: () => applyPreset($, ctx, 'anthropic') }),
+                Button({ key: 'cc-p-zp', label: presetLabel('zhipu', 'Zhipu GLM'), onPress: () => applyPreset($, ctx, 'zhipu') }),
+                Button({ key: 'cc-p-qw', label: presetLabel('qwen', 'Qwen'), onPress: () => applyPreset($, ctx, 'qwen') }),
+                Button({ key: 'cc-p-oa', label: presetLabel('openai', 'OpenAI'), onPress: () => applyPreset($, ctx, 'openai') }),
+                Button({ key: 'cc-p-ol', label: presetLabel('ollama', 'Ollama'), onPress: () => applyPreset($, ctx, 'ollama') }),
+              ],
             }),
           ],
         }),

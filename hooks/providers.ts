@@ -608,3 +608,54 @@ export async function completeWithFallback(
   }
   throw new Error(errors.join('; '))
 }
+
+export function parseModelIds(text: string): string[] {
+  let data: unknown
+  try {
+    data = JSON.parse(text)
+  } catch {
+    return []
+  }
+  const rows = Array.isArray(data) ? data : (data as { data?: unknown } | null)?.data
+  if (!Array.isArray(rows)) return []
+  const ids = rows.map(row => cleanText(typeof row === 'string' ? row : (row as { id?: unknown } | null)?.id))
+  return [...new Set(ids.filter(Boolean))].sort()
+}
+
+/** Lists the model IDs served at the main Base URL, for the settings pane's model picker. */
+export async function fetchModelIds(
+  $: EngineInterface,
+  options: PluginOptions,
+  formatOverride: ApiFormat,
+): Promise<{ baseUrl: string; ids: string[] }> {
+  const provider = buildMainProvider(options, formatOverride, 'disabled')
+  const { baseUrl, format } = provider
+  const key = (await resolveApiKey($, options, provider)) ?? ''
+  const bearer: Record<string, string> = key && !provider.noKeyRequired ? { authorization: `Bearer ${key}` } : {}
+
+  const attempts: { url: string; headers: Record<string, string> }[] = []
+  if (format === 'anthropic') {
+    const url = `${resolveAnthropicEndpoint(baseUrl).replace(/\/messages$/, '/models')}?limit=1000`
+    const version = { 'anthropic-version': ANTHROPIC_VERSION }
+    attempts.push({ url, headers: { ...version, ...(key && !provider.noKeyRequired ? { 'x-api-key': key } : {}) } })
+    if (hostOf(baseUrl) !== 'api.anthropic.com') {
+      attempts.push({ url, headers: { ...version, ...bearer } })
+      // Gateways such as DeepSeek serve /anthropic for messages only and list models at the root
+      const root = baseUrl.replace(/\/anthropic(\/.*)?$/i, '')
+      if (root !== baseUrl) {
+        attempts.push({ url: resolveOpenAIEndpoint(root).replace(/\/chat\/completions$/, '/models'), headers: bearer })
+      }
+    }
+  } else {
+    attempts.push({ url: resolveOpenAIEndpoint(baseUrl).replace(/\/chat\/completions$/, '/models'), headers: bearer })
+  }
+
+  let failure: Error | undefined
+  for (const { url, headers } of attempts) {
+    const res = await $.http.fetch(url, { method: 'GET', headers })
+    const ids = res.ok ? parseModelIds(res.text) : []
+    if (ids.length > 0) return { baseUrl, ids }
+    failure = res.ok ? new Error('no models returned / 接口未返回模型列表') : formatHttpError(res.status, res.text, format)
+  }
+  throw failure ?? new Error('no models returned / 接口未返回模型列表')
+}
