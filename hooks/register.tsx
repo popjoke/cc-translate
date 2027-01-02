@@ -1863,7 +1863,7 @@ export const register: Register = (on, configuredOptions) => {
     const active = buildProviderChain(ctx.options, fmt, pref, eff)[0]
     const hasKey = active ? Boolean(await resolveApiKey($, ctx.options, active)) : false
 
-    const chip = (key: string, label: string, color: 'success' | 'warning' | 'briefLabelYou', onPress: () => void) =>
+    const chip = (key: string, label: string, color: 'success' | 'warning' | 'briefLabelYou', onPress: () => void | Promise<void>) =>
       Box({
         key: `cc-bar-${key}`,
         flexShrink: 0,
@@ -1906,9 +1906,8 @@ export const register: Register = (on, configuredOptions) => {
                   }),
                 ]
               : []),
-            chip('settings', labels.settingsChip, 'briefLabelYou', () => {
-              void openSettingsPane($, ctx)
-            }),
+            // Return the promise: an open that outlives the press counts as unasked and stays hidden below 144 columns
+            chip('settings', labels.settingsChip, 'briefLabelYou', () => openSettingsPane($, ctx)),
             ...(ctx.updateState.hasUpdate || ctx.updateState.updating
               ? [
                   chip(

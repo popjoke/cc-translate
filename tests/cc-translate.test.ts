@@ -1027,3 +1027,24 @@ test('30. 默认语言跟随系统 locale (auto): 自动识别 LANG=ja_JP.UTF-8 
   expect(drawn).toContain('システム言語に従う（検出：日本語）')
   expect(drawn).toContain('翻訳機能：ON')
 })
+
+test('31. 状态栏 [设置] 按钮: 点击事件结束前必须已打开面板，否则窄终端 (<144 列) 会被当作未经请求而不显示', async ($, on) => {
+  mock.env(on, DS_ENV)
+  mock.store(on)
+  const opened: string[] = []
+  on('ui.open', async (_$, e) => {
+    await new Promise<void>(resolve => setTimeout(resolve, 50))
+    opened.push(e.id)
+    return { value: { isPlaced: true } }
+  })
+
+  const bar = await $.ui.mount({
+    plugin: 'cc-translate',
+    surface: 'terminal',
+    component: 'AbovePrompt',
+    requestId: 'above-prompt',
+    props: { hasSurvey: false },
+  } as never)
+  await bar.press({ key: 'cc-btn-settings' })
+  expect(opened).toEqual(['cc-translate-settings'])
+})
